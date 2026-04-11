@@ -143,18 +143,19 @@ async def on_startup_events(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(lifespan=on_startup_events)
 app.state = State()
 
-# Build CORS allow-origins list
+# Build CORS allow-origins list. For the local AdventureWorks demo we default
+# to localhost + the configured client hostnames; production can override via
+# CORS_ALLOW_ORIGINS (comma-separated).
 if CORS_ALLOW_ORIGINS:
     allow_origins = [o.strip() for o in CORS_ALLOW_ORIGINS.split(",") if o.strip()]
 else:
     allow_origins = [
-        "https://dev.dracut.plant.topclear.ai",
-        "https://qa.cabot.plant.topclear.ai",
         "http://localhost:3000",
+        "http://localhost:5173",
         CLIENT_APP_HOSTNAME,
         EC2_CLIENT_HOSTNAME,
     ]
-    # De-duplicate while preserving order
+    # De-duplicate while preserving order, drop empties
     seen = set()
     allow_origins = [o for o in allow_origins if o and not (o in seen or seen.add(o))]
 
@@ -192,7 +193,7 @@ async def status() -> dict:
 
 @app.get("/", response_model=MessageResponse)
 async def root() -> dict:
-    return {"message": "Hello VividWorld! version: 8"}
+    return {"message": "AdventureWorks DSPy demo API"}
 
 
 # add the protected routes to the app
