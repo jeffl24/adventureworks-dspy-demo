@@ -1,0 +1,32 @@
+{
+    "planner": {
+        "stepsLimit": 5,
+        "subAgents": {
+            "clarification": {
+                "className": "ClarificationAgent",
+                "modulePath": "src.agents.planner.sub_agents",
+                "enabled": true
+            },
+            "fact": {
+                "className": "FactAgent",
+                "modulePath": "src.agents.planner.sub_agents",
+                "enabled": true
+            },
+            "sql": {
+                "className": "SQLAgent",
+                "modulePath": "src.agents.sql_agent.sql_agent",
+                "enabled": true
+            },
+            "knowledge": {
+                "className": "KnowledgeAgent",
+                "modulePath": "src.agents.knowledge_agent.knowledge_agent",
+                "enabled": true
+            },
+            "charting": {
+                "className": "ChartingAgent",
+                "modulePath": "src.agents.charting_agent.charting_agent",
+                "enabled": true
+            }
+        }
+    }
+}

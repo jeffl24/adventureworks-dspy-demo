@@ -1,0 +1,141 @@
+{
+    "useCase": "adventureworks_sales",
+    "useCases": {
+        "adventureworks_sales": {
+            "name": "AdventureWorks Sales Analytics",
+            "description": "Microsoft AdventureWorks OLTP sample database — a fictional bike-and-accessories retailer. This demo focuses on the **sales** subject area: sales orders, order line items, products, product categories, customers (both individual online shoppers and reseller stores), sales territories, and salespeople. Time coverage: order dates run from 2011-05-31 through 2014-06-30.",
+            "systemPurpose": "Answer natural-language questions about AdventureWorks sales performance: revenue trends over time, top products, top customers, territory/region breakdowns, product category mix, discount impact, and salesperson attribution. Translate each question into a correct, well-joined PostgreSQL SELECT against the sales-focused subset of the schema. JOINs between the sales, production, and person schemas are expected and encouraged — prefer the canonical join paths listed below.",
+            "primaryDataSources": [
+                "PostgreSQL: AdventureWorks OLTP (lorint Postgres port). Primary schemas in play are `sales`, `production`, and `person`, with `humanresources.employee` reachable for the salesperson path."
+            ],
+            "dataSourceDescription": "AdventureWorks models a fictional bike retailer called **Adventure Works Cycles**. Orders flow through `sales.salesorderheader` (one row per order) and `sales.salesorderdetail` (one row per line item). Every line item references a SKU in `production.product`, which rolls up through `production.productsubcategory` to `production.productcategory` (the top-level groupings Bikes, Components, Clothing, Accessories). Orders are attributed to a `sales.salesterritory` (Northwest, Southeast, France, etc., grouped into North America / Europe / Pacific), ship to a `person.address`, and are placed by a customer in `sales.customer` — the customer is either an individual (`sales.customer.personid → person.person`) or a reseller store (`sales.customer.storeid → sales.store`), never both. B2B orders additionally carry a `soh.salespersonid` pointing at `sales.salesperson → humanresources.employee → person.person`. Most analytics questions can be answered by starting from `sales.salesorderheader` and joining outward along these well-known paths.\n\n**Important identifier note**: the lorint install.sql creates tables with unquoted CamelCase names, which PostgreSQL folds to lowercase. So the live schema is `sales.salesorderheader`, `sales.salesorderdetail`, `production.product`, etc. — **always write identifiers in lowercase**.",
+            "schemaContext": "**CANONICAL JOIN PATHS — prefer these over ad-hoc joins:**\n\n**1. Order-line spine (the central fact relationship):**\n```\nsales.salesorderheader soh\n  JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid\n  JOIN production.product p ON p.productid = sod.productid\n  LEFT JOIN production.productsubcategory psc ON psc.productsubcategoryid = p.productsubcategoryid\n  LEFT JOIN production.productcategory pc ON pc.productcategoryid = psc.productcategoryid\n```\nKey columns:\n- `soh.orderdate` (preferred revenue-timing column), `soh.shipdate`, `soh.duedate`\n- `soh.subtotal`, `soh.taxamt`, `soh.freight`, `soh.totaldue` (order-level money)\n- `sod.unitprice`, `sod.orderqty`, `sod.unitpricediscount`, `sod.linetotal` (line-level money)\n- `p.name`, `p.listprice`, `p.standardcost`, `p.sellstartdate`, `p.sellenddate`\n- `psc.name` (subcategory), `pc.name` (category: Bikes / Components / Clothing / Accessories)\n\n**Preferred monetary measure:** `sum(sod.linetotal)` (already equals `unitprice * (1 - unitpricediscount) * orderqty`). Fall back to `soh.subtotal` when you only need an order-level total, or `soh.totaldue` when tax and freight should be included.\n\n**2. Territory / geography path:**\n```\nsales.salesorderheader soh\n  JOIN sales.salesterritory st ON st.territoryid = soh.territoryid\n```\nKey columns: `st.name` ('Northwest', 'Southeast', 'France', ...), `st.countryregioncode`, `st.group` ('North America', 'Europe', 'Pacific').\n\nFor ship-to address geography:\n```\nsales.salesorderheader soh\n  JOIN person.address a ON a.addressid = soh.shiptoaddressid\n  JOIN person.stateprovince sp ON sp.stateprovinceid = a.stateprovinceid\n  JOIN person.countryregion cr ON cr.countryregioncode = sp.countryregioncode\n```\n\n**3. Customer path:**\n```\nsales.salesorderheader soh\n  JOIN sales.customer c ON c.customerid = soh.customerid\n  LEFT JOIN person.person pe ON pe.businessentityid = c.personid\n  LEFT JOIN sales.store s ON s.businessentityid = c.storeid\n```\nExactly one of `c.personid` / `c.storeid` is set per customer row. For a unified display name use `COALESCE(s.name, pe.firstname || ' ' || pe.lastname)`.\n\n**4. Salesperson path (B2B reseller orders only — `soh.salespersonid` is NULL for online B2C):**\n```\nsales.salesorderheader soh\n  JOIN sales.salesperson sp ON sp.businessentityid = soh.salespersonid\n  JOIN humanresources.employee e ON e.businessentityid = sp.businessentityid\n  JOIN person.person pe ON pe.businessentityid = e.businessentityid\n```\n\n**5. Sales-reason attribution (m:n):**\n```\nsales.salesorderheader soh\n  JOIN sales.salesorderheadersalesreason sor ON sor.salesorderid = soh.salesorderid\n  JOIN sales.salesreason r ON r.salesreasonid = sor.salesreasonid\n```\n`r.name` values: 'Manufacturer', 'Price', 'On Promotion', 'Review', 'Television Advertisement', 'Demo Event', 'Magazine Advertisement', 'Quality', 'Sponsorship', 'Other'.\n\n**6. Time bucketing:**\nData spans 2011-05-31 → 2014-06-30. Prefer `soh.orderdate`.\n- Monthly: `date_trunc('month', soh.orderdate)`\n- Quarterly: `date_trunc('quarter', soh.orderdate)`\n- Yearly: `extract(year from soh.orderdate)`\nNo fiscal calendar table exists — treat 'fiscal year' as calendar year unless told otherwise.\n\n**IMPORTANT CONVENTIONS:**\n- All identifiers are lowercase (`sales.salesorderheader`, not `Sales.SalesOrderHeader`)\n- Always JOIN on the canonical paths above rather than inventing your own\n- Default to reasonable `LIMIT` clauses for top-N questions (10, 20, 100)\n- Order results so the answer is immediately readable (e.g., `ORDER BY revenue DESC`)\n- Only emit `SELECT` statements — write operations are blocked by the safety layer anyway",
+            "queryExamples": [
+                "What were our total sales by month in 2013?",
+                "Show me the top 10 products by revenue.",
+                "Which sales territory had the highest revenue last year?",
+                "Break down revenue by product category.",
+                "Who are our top 10 customers by total spend?",
+                "How many orders were placed in Q2 2013?",
+                "What's the average order value per territory?",
+                "Show the monthly revenue trend for mountain bikes.",
+                "Which reseller store has placed the most orders?",
+                "Compare online (B2C) vs reseller (B2B) sales for 2013.",
+                "Top 5 salespeople by revenue attributed.",
+                "Revenue split between North America, Europe, and Pacific.",
+                "Which products had the highest discount usage?",
+                "Show all orders shipped to France in 2014.",
+                "What sales reasons drove the most revenue?"
+            ],
+            "resultAnalysisContext": "Analyze AdventureWorks sales results using retail-analytics framing. Key concepts: revenue (prefer sum of `sod.linetotal`), order count, average order value, product category (Bikes / Components / Clothing / Accessories), subcategory, territory (Northwest, Southeast, Central, Northeast, Southwest, Canada, France, Germany, Australia, United Kingdom), territory group (North America, Europe, Pacific), customer type (individual / reseller / online / store), salesperson, and order status.\n\nWhen presenting results:\n- Show money with a leading `$` and a thousands separator (e.g., `$1,234,567`).\n- When reporting time trends, state the time grain explicitly (monthly, quarterly, yearly) and call out the period covered.\n- For top-N questions, quote the N and the ranking metric.\n- For territory or category breakdowns, sort by the metric descending by default.\n- Point out obviously interesting deltas, e.g. 'revenue fell 40% in Q3 2013' or 'Mountain Bikes dominate with 58% of category revenue'.\n- If a result set is empty or smaller than expected, note that explicitly instead of inventing narrative.\n- Reference table/column names with the lowercase schema-qualified form (`sales.salesorderheader.orderdate`) if it adds clarity.",
+            "domainKnowledgeFromFile": {
+                "name": "adventureworks_domain",
+                "path": "data/domain-knowledge.md",
+                "format": "raw_markdown",
+                "prompt": {
+                    "title": "DOMAIN KNOWLEDGE: ADVENTURE WORKS CYCLES — BUSINESS CONTEXT"
+                }
+            },
+            "tableFiltering": {
+                "includePatterns": [
+                    "sales.salesorderheader",
+                    "sales.salesorderdetail",
+                    "sales.salesorderheadersalesreason",
+                    "sales.salesreason",
+                    "sales.salesterritory",
+                    "sales.salesterritoryhistory",
+                    "sales.customer",
+                    "sales.store",
+                    "sales.salesperson",
+                    "sales.salespersonquotahistory",
+                    "sales.specialoffer",
+                    "sales.specialofferproduct",
+                    "sales.currency",
+                    "sales.currencyrate",
+                    "production.product",
+                    "production.productsubcategory",
+                    "production.productcategory",
+                    "production.productmodel",
+                    "production.productlistpricehistory",
+                    "production.productdescription",
+                    "production.productmodelproductdescriptionculture",
+                    "production.culture",
+                    "person.person",
+                    "person.address",
+                    "person.stateprovince",
+                    "person.countryregion",
+                    "person.businessentity",
+                    "humanresources.employee"
+                ],
+                "excludePatterns": [
+                    "dbo.*",
+                    "purchasing.*",
+                    "humanresources.department",
+                    "humanresources.shift",
+                    "humanresources.jobcandidate",
+                    "humanresources.employeepayhistory",
+                    "humanresources.employeedepartmenthistory",
+                    "production.billofmaterials",
+                    "production.document",
+                    "production.illustration",
+                    "production.productdocument",
+                    "production.productmodelillustration",
+                    "production.productphoto",
+                    "production.productproductphoto",
+                    "production.productinventory",
+                    "production.productreview",
+                    "production.transactionhistory",
+                    "production.transactionhistoryarchive",
+                    "production.workorder",
+                    "production.workorderrouting",
+                    "production.scrapreason",
+                    "production.location",
+                    "production.unitmeasure",
+                    "person.password",
+                    "person.emailaddress",
+                    "person.personphone",
+                    "person.phonenumbertype",
+                    "person.contacttype",
+                    "person.businessentityaddress",
+                    "person.businessentitycontact",
+                    "person.addresstype"
+                ]
+            }
+        }
+    },
+    "databases": {
+        "primary": {
+            "name": "AdventureWorks Sales DB",
+            "type": "postgresql",
+            "enabled": true
+        }
+    },
+    "queryLimits": {
+        "defaultLimit": 100,
+        "maxLimit": 1000,
+        "timeoutSeconds": 30
+    },
+    "safety": {
+        "allowedOperations": [
+            "SELECT"
+        ],
+        "prohibitedKeywords": [
+            "DROP",
+            "DELETE",
+            "UPDATE",
+            "INSERT",
+            "ALTER",
+            "CREATE",
+            "TRUNCATE",
+            "GRANT",
+            "REVOKE"
+        ],
+        "requireLimitClause": false,
+        "maxExecutionTime": 30
+    },
+    "caching": {
+        "enabled": true,
+        "schemaTtlSeconds": 3600,
+        "description": "Schema caching reduces database queries by caching schema discovery results"
+    }
+}

@@ -65,20 +65,20 @@
 
 ## Phase 4 — AdventureWorks domain config
 
-- ⬜ **Task 4.1**: Draft `config/sql-agent-config.json` modeled on `vivid_cloud_agentic_colab/api/sql-agent-config.json` but for AdventureWorks:
+- ✅ **Task 4.1**: Draft `config/sql-agent-config.json` modeled on `vivid_cloud_agentic_colab/api/sql-agent-config.json` but for AdventureWorks:
   - `useCase`: `"adventureworks_sales"`
   - `description` + `systemPurpose`: bike retailer OLTP — sales orders, products, customers, territories
   - `dataSourceDescription`: explain the 5 schemas, call out the sales-focused subset we care about
-  - `schemaContext`: list key tables (schema-qualified), primary keys, the canonical join paths from `docs/canonical-joins.md`. **No anti-JOIN language.** JOINs are expected and encouraged.
-  - `queryExamples`: 10–15 sales-focused prompts (monthly sales, sales by territory, top products, top customers, product category breakdowns)
-  - `tableFiltering.includePatterns`: `sales.*`, `production.product*`, `person.person`, `person.address`, `person.stateprovince`, `person.countryregion`
-  - `tableFiltering.excludePatterns`: `humanresources.*`, `purchasing.*`, `dbo.*`, internal audit tables
+  - `schemaContext`: lists key tables (schema-qualified, lowercase), primary keys, the canonical join paths from `docs/canonical-joins.md`. **No anti-JOIN language** — JOINs are encouraged with explicit canonical paths.
+  - `queryExamples`: 15 sales-focused prompts
+  - `tableFiltering.includePatterns`: explicit list of ~30 sales-relevant tables across `sales`, `production`, `person`, plus `humanresources.employee`
+  - `tableFiltering.excludePatterns`: purchasing, HR admin, document/binary blobs, contact-detail PII, inventory/workorder tables
   - `safety.allowedOperations`: `["SELECT"]`
-  - `safety.prohibitedKeywords`: same list as vivid_cloud
-  - `queryLimits`: `defaultLimit=100`, `maxLimit=1000`
-- ⬜ **Task 4.2**: Write `config/agent-config.json` with 5 sub-agents under `planner.subAgents`: `clarification`, `sql`, `knowledge`, `fact`, `charting`. Keep `stepsLimit: 5`.
-- ⬜ **Task 4.3**: Write `data/domain-knowledge.md` — a plain-English description of the AdventureWorks business: fictional Adventure Works Cycles, product lines (bikes, components, clothing, accessories), sales channels (internet vs reseller stores), regional sales territories, customer types, fiscal calendar. This file is loaded verbatim by the SQL agent as `domainKnowledgeFromFile` context.
-- ⬜ **Task 4.4**: Add `domainKnowledgeFromFile` stanza to `sql-agent-config.json` pointing at `data/domain-knowledge.md` with a markdown-friendly prompt format.
+  - `safety.prohibitedKeywords`: unchanged from vivid_cloud
+  - `queryLimits`: `defaultLimit=100`, `maxLimit=1000`, `timeoutSeconds=30`
+- ✅ **Task 4.2**: Write `config/agent-config.json` with 5 sub-agents under `planner.subAgents`: `clarification`, `fact`, `sql`, `knowledge`, `charting`. `stepsLimit: 5`. (`apiAgent` stanza dropped — there is no gitlab agent in this demo.)
+- ✅ **Task 4.3**: Write `data/domain-knowledge.md` — covers Adventure Works Cycles, product hierarchy (Bikes / Components / Clothing / Accessories with sub-categories), online vs reseller channels, territory groupings, sales reasons, money-column picking guide, and gotchas (e.g. `soh.salespersonid IS NULL` for B2C).
+- ✅ **Task 4.4**: Add `domainKnowledgeFromFile` stanza to `sql-agent-config.json` pointing at `data/domain-knowledge.md` with `format: "raw_markdown"`. The config loader extension to honor this new `format` key lands in Task 5.3.
 
 ---
 
