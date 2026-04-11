@@ -1,0 +1,205 @@
+# AdventureWorks DSPy Demo — Implementation Plan
+
+> **How to use this file**
+> - Each task starts with ⬜ and is flipped to ✅ as it is completed.
+> - Commit after every task using the format: `Phase X Task Y.Z: <description>`.
+> - Tasks are listed in dependency order — do not skip ahead.
+> - Scope was frozen after the planning Q&A (see "Decisions" at the bottom).
+
+---
+
+## Phase 0 — Project scaffolding
+
+- ✅ **Task 0.1**: Create `adventureworks-dspy-demo/` directory, `git init`, write `.gitignore`, `.env.example`, root `Makefile`, placeholder `README.md`, and this `PLAN.md`. Commit as the first commit.
+- ⬜ **Task 0.2**: Create the top-level directory skeleton: `api/`, `api/src/`, `api/migrations/`, `api/src/test/`, `ui/`, `local/`, `config/`, `data/`, `docker/postgres/`, `docs/`. Add a `.gitkeep` to any empty dir that must exist for later phases.
+
+---
+
+## Phase 1 — AdventureWorks data pipeline
+
+- ⬜ **Task 1.1**: Clone `https://github.com/lorint/AdventureWorks-for-Postgres` into a temp dir, run its `install.sh` locally against a throwaway postgres (or follow its instructions to generate `install.sql` + the CSV data files). Verify the resulting database loads and contains the 5 standard schemas (`sales`, `production`, `person`, `humanresources`, `purchasing`).
+- ⬜ **Task 1.2**: Commit the generated `install.sql` and all CSV data files into `data/adventureworks/` so the postgres image is fully reproducible and offline.
+- ⬜ **Task 1.3**: Write `data/adventureworks/README.md` documenting provenance, the license (MIT on lorint's repo), and the exact steps used to regenerate the files.
+- ⬜ **Task 1.4**: Hand-document the sales-focused "canonical join paths" the SQL agent should prefer — e.g. `sales.salesorderheader` → `sales.salesorderdetail` → `production.product` → `production.productsubcategory` → `production.productcategory`, plus the `sales.customer` → `person.person` / `sales.store` path and `sales.salesterritory`. Save as `docs/canonical-joins.md` (used later by Phase 4).
+
+---
+
+## Phase 2 — Postgres Docker image with pgvector + AdventureWorks
+
+- ⬜ **Task 2.1**: Write `docker/postgres/Dockerfile` based on `pgvector/pgvector:pg16` (so the same container serves both the AdventureWorks DB and the fact/knowledge embedding DB). Install any extra locales required by the AW data.
+- ⬜ **Task 2.2**: Write `docker/postgres/initdb/00-create-databases.sh` (executed automatically by the postgres entrypoint) that creates two databases: `postgres` (app DB — chat history, facts, knowledge) and `adventureworks` (OLTP).
+- ⬜ **Task 2.3**: Write `docker/postgres/initdb/10-load-adventureworks.sh` that switches into the `adventureworks` DB and runs the committed `install.sql` + loads the CSVs via `\copy`. Reference the files via a COPY-friendly mount or bake them into the image under `/docker-entrypoint-initdb.d/aw-data/`.
+- ⬜ **Task 2.4**: Write `docker/postgres/initdb/20-enable-pgvector.sh` that enables the `vector` extension on the app DB.
+- ⬜ **Task 2.5**: Smoke-test the image standalone with `docker build` + `docker run`, then `psql -d adventureworks -c "SELECT count(*) FROM sales.salesorderheader;"` — expect a non-zero count (≈31k).
+
+---
+
+## Phase 3 — API source copy and prune
+
+- ⬜ **Task 3.1**: Copy `api/src/` wholesale from `vivid_cloud_agentic_colab/` into `adventureworks-dspy-demo/api/src/`. Copy `api/migrations/`, `api/src/test/`, `api/Dockerfile`, `api/pyproject.toml`, `api/alembic.ini`, `api/uv.lock`, `api/logs/.gitkeep` as well.
+- ⬜ **Task 3.2**: **Delete** files/dirs that are AWS-, sensor-, or reports-specific:
+  - `api/src/agents/sql_agent/tag_lookup_tools.py`
+  - `api/src/services/s3_service.py`
+  - `api/src/services/report_startup.py`
+  - `api/src/services/timescale/` (entire dir — sensor aggregation helpers)
+  - Any `api/src/api/reports_*.py` endpoint files
+  - Any `api/src/agents/report_*` packages
+  - Any `api/src/workers/` scheduler code that depends on reports
+  - `api/migrations/versions/*report_job*`
+- ⬜ **Task 3.3**: Rewrite `api/pyproject.toml`:
+  - Python 3.12
+  - **Drop**: `boto3`, `sagemaker-mlflow`, `pdfplumber`, `openpyxl`, `matplotlib` (charting uses echarts client-side), any `aws-*` pkgs
+  - **Keep**: `dspy`, `fastapi`, `sse-starlette`, `litellm`, `sqlmodel`, `asyncpg`, `alembic`, `pgvector`, `sentence-transformers`, `torch` (CPU wheels via `--extra-index-url`), `langchain`, `langgraph`, `mlflow`, `pydantic-settings`, `python-jose`, `uvicorn`
+  - Pin `dspy` to a stable release (no `3.0.0b2` unless required by code we keep)
+  - Refresh `uv.lock` in a later task.
+- ⬜ **Task 3.4**: Rewrite `api/Dockerfile`:
+  - Base `python:3.12-slim`
+  - Drop the `pandoc` / `texlive` install (reports are gone)
+  - Keep the embedding-model prefetch stage guarded by `ENABLE_FACT_SYSTEM` or `ENABLE_KNOWLEDGE_SYSTEM`
+  - Drop AWS CLI and any `boto3` references
+- ⬜ **Task 3.5**: Run `uv sync` (or `uv lock`) inside a Python 3.12 venv to regenerate `api/uv.lock` without removed deps. Commit the lockfile.
+
+---
+
+## Phase 4 — AdventureWorks domain config
+
+- ⬜ **Task 4.1**: Draft `config/sql-agent-config.json` modeled on `vivid_cloud_agentic_colab/api/sql-agent-config.json` but for AdventureWorks:
+  - `useCase`: `"adventureworks_sales"`
+  - `description` + `systemPurpose`: bike retailer OLTP — sales orders, products, customers, territories
+  - `dataSourceDescription`: explain the 5 schemas, call out the sales-focused subset we care about
+  - `schemaContext`: list key tables (schema-qualified), primary keys, the canonical join paths from `docs/canonical-joins.md`. **No anti-JOIN language.** JOINs are expected and encouraged.
+  - `queryExamples`: 10–15 sales-focused prompts (monthly sales, sales by territory, top products, top customers, product category breakdowns)
+  - `tableFiltering.includePatterns`: `sales.*`, `production.product*`, `person.person`, `person.address`, `person.stateprovince`, `person.countryregion`
+  - `tableFiltering.excludePatterns`: `humanresources.*`, `purchasing.*`, `dbo.*`, internal audit tables
+  - `safety.allowedOperations`: `["SELECT"]`
+  - `safety.prohibitedKeywords`: same list as vivid_cloud
+  - `queryLimits`: `defaultLimit=100`, `maxLimit=1000`
+- ⬜ **Task 4.2**: Write `config/agent-config.json` with 5 sub-agents under `planner.subAgents`: `clarification`, `sql`, `knowledge`, `fact`, `charting`. Keep `stepsLimit: 5`.
+- ⬜ **Task 4.3**: Write `data/domain-knowledge.md` — a plain-English description of the AdventureWorks business: fictional Adventure Works Cycles, product lines (bikes, components, clothing, accessories), sales channels (internet vs reseller stores), regional sales territories, customer types, fiscal calendar. This file is loaded verbatim by the SQL agent as `domainKnowledgeFromFile` context.
+- ⬜ **Task 4.4**: Add `domainKnowledgeFromFile` stanza to `sql-agent-config.json` pointing at `data/domain-knowledge.md` with a markdown-friendly prompt format.
+
+---
+
+## Phase 5 — SQL agent refactor
+
+- ⬜ **Task 5.1**: `api/src/agents/sql_agent/signatures.py`:
+  - Delete `TagIdentificationSignature`
+  - Remove `tag_metadata` input field from the SQL query signature
+  - Remove the "🚫 NO JOINs" language from the query signature docstring/prompt
+  - Add guidance to prefer the canonical join paths provided in `schemaContext`
+- ⬜ **Task 5.2**: `api/src/agents/sql_agent/sql_agent.py`:
+  - Remove `from .tag_lookup_tools import ...`
+  - Remove stages 2A/2B/2C (tag identification → tag metadata lookup)
+  - Remove `_contains_forbidden_join()` and its retry-loop caller
+  - Restore `max_attempts = 3`
+  - Final pipeline: `schema_discovery → query_gen → execute → (retry on error up to 3x) → result_analyzer`
+  - Keep token tracking, streaming `emit_status` events, `AgentPrediction` return shape
+- ⬜ **Task 5.3**: `api/src/agents/sql_agent/config.py`:
+  - Extend `SQLAgentConfigLoader` so `domainKnowledgeFromFile` can load a `.md` file as a single raw string (in addition to the existing JSON-records loader). Detect by extension.
+- ⬜ **Task 5.4**: `api/src/agents/sql_agent/__init__.py`: make sure it does not re-export removed symbols.
+- ⬜ **Task 5.5**: Grep the entire `api/src/` tree for `tag_lookup_tools`, `TagIdentificationSignature`, `_contains_forbidden_join`, `tags_telemetry_`, `sensor`, `plant`, `timescale` and fix any stragglers (imports, tests, docs).
+
+---
+
+## Phase 6 — App wiring, config, and startup
+
+- ⬜ **Task 6.1**: `api/src/app_config/settings.py` — prune fields that no longer exist: `report_s3_bucket`, `gitlab_access_token`, `sagemaker_*`, `cognito_*`, any `timescale_*` helpers. Add `sql_agent_db_connection_string`, keep `enable_fact_system`, `enable_knowledge_system`, `enable_tracing`, `jwt_auth_mode` with default `"local"`.
+- ⬜ **Task 6.2**: `api/src/app_config/environment.py` — drop report env exports; keep DSPy/MLflow tracing setup but point MLflow at the local container URI.
+- ⬜ **Task 6.3**: `api/src/app.py`:
+  - Remove report startup/shutdown hooks
+  - Keep fact system startup (embedding model warm-up, pgvector check) gated on `ENABLE_FACT_SYSTEM`
+  - Keep knowledge system startup (document ingestion, index build) gated on `ENABLE_KNOWLEDGE_SYSTEM`
+  - Keep Alembic auto-migration on startup (gated on `SKIP_MIGRATIONS`)
+  - Simplify CORS to allow only `EC2_CLIENT_HOST`
+- ⬜ **Task 6.4**: `api/src/api/routes.py` — drop reports routes; keep `/private/rag/stream`, `/private/user_sessions`, `/private/facts/*`, status/health.
+- ⬜ **Task 6.5**: `api/src/api/auth.py` (or wherever JWT is validated) — confirm `JWT_AUTH_MODE=local` fully bypasses Cognito and injects a mock user. Delete Cognito-specific code paths that are dead under local mode.
+
+---
+
+## Phase 7 — Knowledge base content
+
+- ⬜ **Task 7.1**: Delete `api/src/knowledge/DRACUT_sequence_PLC.pdf` and `Tyngsborough Wellfield WTP O&M FINAL.pdf`.
+- ⬜ **Task 7.2**: Write 3–5 AdventureWorks-themed markdown documents into `api/src/knowledge/`:
+  - `01-company-overview.md` (who Adventure Works Cycles is, product lines)
+  - `02-sales-process.md` (order lifecycle, sales territories, sales channels)
+  - `03-product-hierarchy.md` (category → subcategory → product model → product)
+  - `04-glossary.md` (SKU, MSRP, list price, standard cost, customer type, etc.)
+  - `05-reporting-conventions.md` (fiscal year, preferred KPIs, currency)
+- ⬜ **Task 7.3**: Verify `api/src/services/document_loaders.py` handles `.md` (if not, add it — the loader should already support it via the `unstructured` or plain-text path).
+
+---
+
+## Phase 8 — Alembic migrations
+
+- ⬜ **Task 8.1**: Delete `api/migrations/versions/*report_job*.py`.
+- ⬜ **Task 8.2**: Update `api/migrations/env.py` if it imports report models.
+- ⬜ **Task 8.3**: Run `alembic upgrade head` locally against a throwaway postgres and confirm it succeeds end-to-end. Fix any broken revisions.
+
+---
+
+## Phase 9 — Docker Compose
+
+- ⬜ **Task 9.1**: Write `local/docker-compose.yml` with four services: `postgres` (our custom image from `docker/postgres/`), `mlflow`, `api`, `ui`. Use the single root `../.env` file and a shared `app-network` bridge.
+- ⬜ **Task 9.2**: Postgres service: expose `54320:5432` on host, mount named volume `pgdata`, healthcheck via `pg_isready`.
+- ⬜ **Task 9.3**: MLflow service: use `ghcr.io/mlflow/mlflow:v2.x` (or a pinned version), store artifacts on named volume `mlflowdata`, expose `5001:5000`.
+- ⬜ **Task 9.4**: API service: build from `../api/Dockerfile`, mount `../api/src:ro`, `../config:ro`, `../data:ro`, `../.env:ro`. Expose `8000:8000`. `depends_on` postgres+mlflow with health gating. Command: `uvicorn src.app:app --host 0.0.0.0 --port 8000 --reload`.
+- ⬜ **Task 9.5**: UI service: build from `../ui/Dockerfile` with build args `API_HOST` and `CLIENT_HOST`. Expose `5173:5173`. Mount source for Vite HMR.
+- ⬜ **Task 9.6**: Add a compose-level healthcheck flow so `make up` returns only after API `/status` is 200.
+
+---
+
+## Phase 10 — UI adaptation
+
+- ⬜ **Task 10.1**: Copy `ui/` from vivid_cloud. Delete `ui/src/lib/cognito*`, any AWS-Amplify imports, and config files under `ui/src/amplify*`.
+- ⬜ **Task 10.2**: `ui/package.json` — drop `@aws-amplify/auth`, `aws-amplify`. Run `npm install` to regenerate `package-lock.json`. Commit the new lockfile.
+- ⬜ **Task 10.3**: `ui/src/lib/auth.ts` — simplify to always-local mode. Mock user id, mock session id.
+- ⬜ **Task 10.4**: Rebrand: change app title to "AdventureWorks SQL Chat", swap logo / emoji to 🚴 (bike), update favicon, update any "VividCloud" string literals.
+- ⬜ **Task 10.5**: Seed example prompts in the chat landing screen to the AdventureWorks list from the README.
+- ⬜ **Task 10.6**: `ui/public/appConfig.js.template` — ensure it still fills in from the compose-build args; no Cognito entries.
+- ⬜ **Task 10.7**: `npm run lint && npm run build` — fix any typescript/eslint errors from the removal of Amplify types.
+
+---
+
+## Phase 11 — Tests
+
+- ⬜ **Task 11.1**: Copy the pytest smoke tests from `vivid_cloud_agentic_colab/api/src/test/` (token callback, planner wiring, sql agent happy-path). Remove tests that reference sensors, reports, or S3.
+- ⬜ **Task 11.2**: Add a new `test_sql_agent_adventureworks.py` that spins up an in-memory/fake DSPy LM and asserts a simple "total sales by year" prompt produces SQL that references `sales.salesorderheader`.
+- ⬜ **Task 11.3**: Wire `pytest` to run in CI-mode skipping integration tests that need postgres unless `INTEGRATION_DB_URL` is set.
+- ⬜ **Task 11.4**: Run `pytest -q` locally; all unit tests must pass.
+
+---
+
+## Phase 12 — End-to-end smoke
+
+- ⬜ **Task 12.1**: `make build && make up`. Wait for all services healthy.
+- ⬜ **Task 12.2**: From the UI, run 5 example prompts from `README.md` and verify:
+  - SQL agent returns a reasonable table
+  - Planner emits streaming status events
+  - Fact system writes to `fact_learning_queue`
+  - Charting prompt produces a valid echarts spec
+  - Knowledge agent returns a citation from `api/src/knowledge/*.md`
+- ⬜ **Task 12.3**: Capture screenshots into `docs/screenshots/` and link them from the README.
+
+---
+
+## Phase 13 — Docs and polish
+
+- ⬜ **Task 13.1**: Expand `README.md` with a troubleshooting section (common errors: missing Gemini key, port in use, pgvector extension not found).
+- ⬜ **Task 13.2**: Write `docs/architecture.md` — a short diagram + narrative of the agent flow, where each config file is consumed, which ports are exposed.
+- ⬜ **Task 13.3**: Verify a truly clean `make clean && make up` cycle works on a fresh checkout with only `.env` filled in.
+
+---
+
+## Decisions (frozen during planning Q&A)
+
+- **Data source**: lorint/AdventureWorks-for-Postgres, committed into the repo as `install.sql` + CSVs.
+- **Scope**: sales-focused subset of AW schemas (sales, production, person subset). Full schema is loaded; the SQL agent's config only surfaces the sales-relevant tables.
+- **LLM**: Gemini only. `gemini-2.5-pro` for the SQL agent, `gemini-2.5-flash` for the planner/clarification.
+- **Agents**: 5 sub-agents (sql, clarification, knowledge, fact, charting). All kept.
+- **MLflow**: kept as a local container.
+- **Auth**: local JWT mode only, no Cognito.
+- **Ports**: same as vivid_cloud — 5173 (UI), 8000 (API), 5001 (MLflow), 54320 (postgres host).
+- **Env file**: single root `.env`, loaded by compose.
+- **Python**: 3.12.
+- **Repo**: new standalone git repo at `/Users/jefflim/projects/adventureworks-dspy-demo/`.
+- **Execution mode**: top-to-bottom autonomous after this plan is committed.

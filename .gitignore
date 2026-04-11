@@ -1,0 +1,16 @@
+.env
+.envrc
+__pycache__/
+.pytest_cache
+.venv/
+node_modules
+dist
+*.tsbuildinfo
+api/mlruns
+api/mlartifacts
+ui/public/appConfig.js
+api/logs/
+scratch*
+**/.DS_Store
+.DS_Store
+.cursorignore
