@@ -1,10 +1,8 @@
 import logging
-import re
 from datetime import datetime
-from enum import Enum
 from typing import List, Optional
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 from sqlalchemy import Column, String, DateTime, Text
 from sqlmodel import Field, Index, Relationship, SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -12,16 +10,6 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from pgvector.sqlalchemy import Vector
 
 logger = logging.getLogger(__name__)
-
-
-class ReportJobStatus(str, Enum):
-    """Enum for ReportJob status values."""
-
-    QUEUED = "queued"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
 
 
 class RoleBase(SQLModel):
@@ -71,11 +59,6 @@ class User(UserBase, table=True):
 
     # Reverse property to the TokenUsage model
     token_usage: List["TokenUsage"] = Relationship(
-        back_populates="user", sa_relationship_kwargs={"lazy": "selectin"}
-    )
-
-    # Reverse property to the ReportJob model
-    report_jobs: List["ReportJob"] = Relationship(
         back_populates="user", sa_relationship_kwargs={"lazy": "selectin"}
     )
 
@@ -160,56 +143,6 @@ class FactLearningQueue(FactLearningQueueBase, table=True):
     __table_args__ = (
         Index("ix_factlearningqueue_status", "status"),
         Index("ix_factlearningqueue_created_at", "created_at"),
-    )
-
-
-# Report System Models
-class ReportJobBase(SQLModel):
-    user_id: int = Field(foreign_key="user.id")
-    month: str = Field(max_length=7)  # Format: "YYYY-MM"
-    status: ReportJobStatus = Field(
-        default=ReportJobStatus.QUEUED, sa_column=Column("status", String)
-    )  # queued, processing, completed, failed, cancelled
-    progress_percent: int = Field(default=0)
-    error_message: Optional[str] = Field(
-        default=None, sa_column=Column("error_message", Text)
-    )
-    s3_key: Optional[str] = Field(
-        default=None, max_length=500
-    )  # Path to generated PDF in S3
-    config_used: str = Field(default="default", max_length=50)  # Which config was used
-
-    @field_validator("month")
-    @classmethod
-    def validate_month_format(cls, v: str) -> str:
-        if not re.match(r"^\d{4}-\d{2}$", v):
-            raise ValueError("Month must be in YYYY-MM format")
-        return v
-
-
-class ReportJob(ReportJobBase, table=True):
-    id: int = Field(default=None, nullable=False, primary_key=True)
-    created_at: datetime = Field(
-        default=None,
-        sa_column=Column(
-            "created_at", DateTime, nullable=False, default=datetime.utcnow
-        ),
-    )
-    started_at: Optional[datetime] = Field(
-        default=None, sa_column=Column("started_at", DateTime, nullable=True)
-    )
-    completed_at: Optional[datetime] = Field(
-        default=None, sa_column=Column("completed_at", DateTime, nullable=True)
-    )
-
-    # Relationship to user
-    user: User = Relationship(back_populates="report_jobs")
-
-    __table_args__ = (
-        Index("ix_reportjob_user_id", "user_id"),
-        Index("ix_reportjob_status", "status"),
-        Index("ix_reportjob_created_at", "created_at"),
-        Index("ix_reportjob_month", "month"),
     )
 
 

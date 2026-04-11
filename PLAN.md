@@ -37,7 +37,7 @@
 ## Phase 3 — API source copy and prune
 
 - ✅ **Task 3.1**: Copy `api/src/` wholesale from `vivid_cloud_agentic_colab/` into `adventureworks-dspy-demo/api/src/`. Copy `api/migrations/`, `api/Dockerfile`, `api/pyproject.toml`, `api/alembic.ini`, `api/uv.lock`, `api/pytest.ini` as well.
-- ⬜ **Task 3.2**: **Delete** files/dirs that are AWS-, sensor-, or reports-specific:
+- ✅ **Task 3.2**: **Delete** files/dirs that are AWS-, sensor-, or reports-specific:
   - `api/src/agents/sql_agent/tag_lookup_tools.py`
   - `api/src/services/s3_service.py`
   - `api/src/services/report_startup.py`
@@ -46,6 +46,7 @@
   - Any `api/src/agents/report_*` packages
   - Any `api/src/workers/` scheduler code that depends on reports
   - `api/migrations/versions/*report_job*`
+  - Also removed: `api/src/report/` (PDF assembly), `api/src/utilities/timescale_loader.py`, `api/src/test/test_real_timescale.py`, `api/src/services/jeff-SERVICES_EXPLANATION.md` (stale docs). Updated `app.py`, `routes.py`, `sql_agent.py`, `db/models.py` to remove imports/usages of the deleted modules (SQL agent tag-lookup stages are marked dead-code pending Phase 5 rewrite).
 - ⬜ **Task 3.3**: Rewrite `api/pyproject.toml`:
   - Python 3.12
   - **Drop**: `boto3`, `sagemaker-mlflow`, `pdfplumber`, `openpyxl`, `matplotlib` (charting uses echarts client-side), any `aws-*` pkgs

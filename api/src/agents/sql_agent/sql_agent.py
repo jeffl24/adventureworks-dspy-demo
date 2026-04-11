@@ -16,7 +16,6 @@ from .config import get_sql_agent_config
 from .database_tools import DatabaseManager, SQLTools
 from .signatures import get_signatures_for_use_case, TagIdentificationSignature
 from .schema_utils import DatabaseSchemaInfo, TableInfo
-from .tag_lookup_tools import create_tag_lookup_tool_functions
 
 logger = logging.getLogger(__name__)
 
@@ -69,9 +68,11 @@ class SQLAgent(DSPyAgentBase):
         self.db_manager = DatabaseManager(self.config_loader)
         self.sql_tools = SQLTools(self.db_manager, self.config_loader)
 
-        # Initialize tag lookup tools for enforcing separate queries
-        # Get both the async instance and sync wrapper functions
-        self.tag_lookup_tools, self.tag_lookup_tool_functions = create_tag_lookup_tool_functions(self.db_manager)
+        # NOTE: Phase 5 will rewrite this agent for the AdventureWorks
+        # schema. The tag-lookup workflow (self.tag_lookup_tools, tag
+        # identification/lookup stages in _execute_sql_workflow) is dead
+        # code until then — it was tied to the water-treatment telemetry
+        # `tags` / `tags_telemetry_*` tables which no longer exist.
 
         # Initialize DSPy language model
         self._lm = dspy.LM(

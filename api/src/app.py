@@ -29,8 +29,6 @@ from src.app_config.environment import (
     ENABLE_FACT_SYSTEM,
     ENABLE_KNOWLEDGE_SYSTEM,
 )
-from src.services.report_startup import initialize_report_system, shutdown_report_system
-
 load_dotenv()
 
 # Initialize enhanced logging system
@@ -121,9 +119,6 @@ async def on_startup_events(app: FastAPI) -> AsyncGenerator[None, None]:
 
     await startup()
 
-    # Initialize report system
-    await initialize_report_system()
-
     # Initialize fact system embedding service if enabled
     if ENABLE_FACT_SYSTEM:
         from src.services.embedding_service import get_embedding_service
@@ -142,7 +137,6 @@ async def on_startup_events(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # Teardown code
     logger.info("Shutting down...")
-    await shutdown_report_system()
     logger.info("Shutdown completed.")
 
 

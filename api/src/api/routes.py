@@ -42,29 +42,6 @@ try:
 except ImportError:
     logger.warning("Fact system endpoints not available")
 
-# Import report endpoints
-from .report_endpoints import (
-    queue_report,
-    get_user_jobs,
-    get_job_details,
-    get_available_months,
-    download_report,
-    cancel_job,
-    get_job_status_summary,
-    stream_job_updates,
-)
-from .report_models import (
-    QueueReportRequest,
-    QueueReportResponse,
-    GetUserJobsResponse,
-    JobDetailsResponse,
-    AvailableMonthsResponse,
-    CancelJobResponse,
-    GetJobStatusResponse,
-    ReportErrorResponse,
-)
-
-
 @protected_routes.get("/check_jwt", response_model=MessageResponse)
 async def check_jwt(request: Request) -> dict:
     """
@@ -149,78 +126,3 @@ protected_routes.add_api_route(
 )
 
 
-# Report management routes
-protected_routes.add_api_route(
-    "/reports/queue",
-    endpoint=queue_report,
-    methods=["POST"],
-    response_model=QueueReportResponse,
-    responses={
-        400: {"model": ReportErrorResponse},
-        409: {"model": ReportErrorResponse},
-        500: {"model": ReportErrorResponse},
-    },
-)
-
-protected_routes.add_api_route(
-    "/reports/jobs",
-    endpoint=get_user_jobs,
-    methods=["GET"],
-    response_model=GetUserJobsResponse,
-)
-
-protected_routes.add_api_route(
-    "/reports/jobs/{job_id:int}",
-    endpoint=get_job_details,
-    methods=["GET"],
-    response_model=JobDetailsResponse,
-    responses={
-        404: {"model": ReportErrorResponse},
-    },
-)
-
-protected_routes.add_api_route(
-    "/reports/available-months",
-    endpoint=get_available_months,
-    methods=["GET"],
-    response_model=AvailableMonthsResponse,
-    responses={
-        500: {"model": ReportErrorResponse},
-    },
-)
-
-protected_routes.add_api_route(
-    "/reports/jobs/{job_id:int}/download",
-    endpoint=download_report,
-    methods=["GET"],
-    response_class=StreamingResponse,
-    responses={
-        404: {"model": ReportErrorResponse},
-        500: {"model": ReportErrorResponse},
-    },
-)
-
-protected_routes.add_api_route(
-    "/reports/jobs/{job_id:int}/cancel",
-    endpoint=cancel_job,
-    methods=["DELETE"],
-    response_model=CancelJobResponse,
-    responses={
-        400: {"model": ReportErrorResponse},
-        404: {"model": ReportErrorResponse},
-    },
-)
-
-protected_routes.add_api_route(
-    "/reports/status-summary",
-    endpoint=get_job_status_summary,
-    methods=["GET"],
-    response_model=GetJobStatusResponse,
-)
-
-# SSE endpoint for real-time job updates
-protected_routes.add_api_route(
-    "/reports/jobs/stream",
-    endpoint=stream_job_updates,
-    methods=["GET"],
-)
