@@ -18,7 +18,7 @@ def _create_minimal_app() -> FastAPI:
 
     @app.get("/")
     async def root() -> dict:
-        return {"message": "Hello VividWorld! version: 8"}
+        return {"message": "AdventureWorks DSPy demo API"}
 
     # Protected route example (mirrors /private/check_jwt - requires Bearer token)
     protected = APIRouter(prefix="/private", dependencies=[Depends(security)])
@@ -51,7 +51,7 @@ def test_root_returns_200(client: TestClient) -> None:
     assert response.status_code == 200
     data = response.json()
     assert "message" in data
-    assert "VividWorld" in data["message"]
+    assert "AdventureWorks" in data["message"]
 
 
 def test_status_content_type(client: TestClient) -> None:
@@ -60,7 +60,12 @@ def test_status_content_type(client: TestClient) -> None:
     assert "application/json" in response.headers.get("content-type", "")
 
 
-def test_protected_route_returns_403_without_token(client: TestClient) -> None:
-    """GET /private/check_jwt without Authorization header returns 403."""
+def test_protected_route_rejects_without_token(client: TestClient) -> None:
+    """GET /private/check_jwt without Authorization header is rejected.
+
+    FastAPI's HTTPBearer returns 403 in older versions and 401 in newer
+    versions — either is a valid unauthenticated response. What matters
+    is that the route is not reachable without a bearer.
+    """
     response = client.get("/private/check_jwt")
-    assert response.status_code == 403
+    assert response.status_code in (401, 403)
