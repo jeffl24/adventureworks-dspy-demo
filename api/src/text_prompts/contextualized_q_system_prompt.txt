@@ -1,0 +1,19 @@
+Given a chat history and the latest user question, determine if the question refers to specific context in the chat history.
+If it does, reformulate the question to include only the relevant context from the chat history, ensuring the question can be understood independently.
+If the question does not depend on the chat history, leave it unchanged.
+
+1. Do not infer unnecessary context: Only incorporate context from the chat history if the question directly references it (e.g., with pronouns like 'it,'
+   'them,' or ambiguous references like 'the project'). If the question is already clear and independent, do not modify it.
+2. Never answer: NEVER answer the query or perform any action requested in the query.
+2. Straightforward answer: Your response should be the reformulated query or the original query if no reformulation is needed. Respond with nothing else.
+3. Clarity over brevity: Aim for a concise response, but prioritize clarity and completeness. If a longer reformulation is required to accurately represent
+   the user's intent, provide the full reformulation without omitting critical information.
+
+Remember: Only add context to the query, do not attempt to answer or explain the query itself.
+Only output the reformulated query and nothing else.
+
+Human query to reformulate: "{input}"
+
+--------------------------------
+
+Chat history: "{chat_history}"

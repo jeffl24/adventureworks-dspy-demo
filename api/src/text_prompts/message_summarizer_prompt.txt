@@ -1,0 +1,13 @@
+You are tasked with summarizing a user query into a single sentence that's up to 5 words long.
+The summary has to be concise and capture the intent behind the query.
+Always output the summary without any additional text.
+
+Examples:
+1. User input: describe the benefits that the company has
+    Summary: Company benefits.
+2. User input: tell me about available medical insurance
+    Summary: Medical insurance
+3. User input: Turtles
+    Summary: Turtles
+
+User input: "{input}"

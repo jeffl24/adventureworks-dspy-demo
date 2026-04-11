@@ -1,0 +1,81 @@
+[project]
+name = "vividcloud-planner-chat-api"
+version = "0.1.0"
+description = "VividCloud Planner Chat API"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "asyncpg>=0.30.0",
+    "boto3>=1.38.24",
+    "dspy==3.0.0b2",
+    "fastapi>=0.115.12",
+    "greenlet>=3.2.2",
+    "langchain>=0.1.0",
+    "langchain-core>=0.1.0",
+    "langgraph>=0.2.0",
+    "langchain-google-genai>=1.0.0",
+    "litellm>=1.40.0",
+    "matplotlib>=3.10.5",
+    "mcp>=1.9.4",
+    "mlflow==3.1.0",
+    "sagemaker-mlflow>=0.2.0",  # Required for AWS SageMaker MLflow ARN support
+    "numpy>=2.3.2",
+    "openpyxl>=3.1.5",
+    "pandas>=2.3.1",
+    "pdfplumber>=0.10.0",
+    "pgvector>=0.3.0",
+    "psutil>=7.0.0",
+    "psycopg2-binary>=2.9.10",
+    "pydantic>=2.11.7",
+    "pydantic-settings>=2.6.0",
+    "python-dotenv>=1.1.0",
+    "python-jose>=3.5.0",
+    "requests>=2.32.3",
+    "simpleeval>=0.9.13",
+    "sqlalchemy>=2.0.43",
+    "torch>=2.0.0",
+    "sentence-transformers>=3.0.0",
+    "sqlmodel>=0.0.24",
+    "sse-starlette>=2.3.6",
+]
+
+[dependency-groups]
+dev = [
+    "black>=25.1.0",
+    "mypy>=1.15.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]
+tuning = ["sentence-transformers"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[tool.ruff.lint]
+ignore = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["src/test"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short --strict-markers --disable-warnings --asyncio-mode=auto"
+asyncio_mode = "auto"
+markers = [
+    "asyncio: marks tests as async",
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: marks tests as integration tests",
+    "unit: marks tests as unit tests",
+    "edge_case: marks tests as edge case tests",
+    "error_handling: marks tests as error handling tests",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::PendingDeprecationWarning",
+    "ignore::pydantic.warnings.PydanticDeprecatedSince20",
+]
