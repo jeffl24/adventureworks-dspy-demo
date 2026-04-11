@@ -26,17 +26,17 @@
 
 ## Phase 2 — Postgres Docker image with pgvector + AdventureWorks
 
-- ⬜ **Task 2.1**: Write `docker/postgres/Dockerfile` based on `pgvector/pgvector:pg16` (so the same container serves both the AdventureWorks DB and the fact/knowledge embedding DB). Install any extra locales required by the AW data.
-- ⬜ **Task 2.2**: Write `docker/postgres/initdb/00-create-databases.sh` (executed automatically by the postgres entrypoint) that creates two databases: `postgres` (app DB — chat history, facts, knowledge) and `adventureworks` (OLTP).
-- ⬜ **Task 2.3**: Write `docker/postgres/initdb/10-load-adventureworks.sh` that switches into the `adventureworks` DB and runs the committed `install.sql` + loads the CSVs via `\copy`. Reference the files via a COPY-friendly mount or bake them into the image under `/docker-entrypoint-initdb.d/aw-data/`.
-- ⬜ **Task 2.4**: Write `docker/postgres/initdb/20-enable-pgvector.sh` that enables the `vector` extension on the app DB.
-- ⬜ **Task 2.5**: Smoke-test the image standalone with `docker build` + `docker run`, then `psql -d adventureworks -c "SELECT count(*) FROM sales.salesorderheader;"` — expect a non-zero count (≈31k).
+- ✅ **Task 2.1**: Write `docker/postgres/Dockerfile` based on `pgvector/pgvector:pg16` (so the same container serves both the AdventureWorks DB and the fact/knowledge embedding DB). Installs UTF-8 locale.
+- ✅ **Task 2.2**: Write `docker/postgres/initdb/00-create-databases.sh` (executed automatically by the postgres entrypoint) that creates the `adventureworks` database. The default `postgres` DB is reused as the application DB.
+- ✅ **Task 2.3**: Write `docker/postgres/initdb/10-load-adventureworks.sh` that `cd`s into the extracted data dir and runs `install.sql` (which uses `\copy ./Xyz.csv` relative paths). Includes a sanity check.
+- ✅ **Task 2.4**: Write `docker/postgres/initdb/20-enable-pgvector.sh` that enables the `vector` extension on the app DB.
+- ✅ **Task 2.5**: Smoke-test the image standalone with `docker build` + `docker run`, then `psql -d adventureworks -c "SELECT count(*) FROM sales.salesorderheader;"` — expect ~31k. Verified: 31,465 orders, 121,317 lines, 504 products, 19,972 persons, pgvector 0.8.2 enabled on app DB.
 
 ---
 
 ## Phase 3 — API source copy and prune
 
-- ⬜ **Task 3.1**: Copy `api/src/` wholesale from `vivid_cloud_agentic_colab/` into `adventureworks-dspy-demo/api/src/`. Copy `api/migrations/`, `api/src/test/`, `api/Dockerfile`, `api/pyproject.toml`, `api/alembic.ini`, `api/uv.lock`, `api/logs/.gitkeep` as well.
+- ✅ **Task 3.1**: Copy `api/src/` wholesale from `vivid_cloud_agentic_colab/` into `adventureworks-dspy-demo/api/src/`. Copy `api/migrations/`, `api/Dockerfile`, `api/pyproject.toml`, `api/alembic.ini`, `api/uv.lock`, `api/pytest.ini` as well.
 - ⬜ **Task 3.2**: **Delete** files/dirs that are AWS-, sensor-, or reports-specific:
   - `api/src/agents/sql_agent/tag_lookup_tools.py`
   - `api/src/services/s3_service.py`
