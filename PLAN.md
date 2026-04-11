@@ -128,14 +128,14 @@
 
 ## Phase 7 — Knowledge base content
 
-- ⬜ **Task 7.1**: Delete `api/src/knowledge/DRACUT_sequence_PLC.pdf` and `Tyngsborough Wellfield WTP O&M FINAL.pdf`.
-- ⬜ **Task 7.2**: Write 3–5 AdventureWorks-themed markdown documents into `api/src/knowledge/`:
-  - `01-company-overview.md` (who Adventure Works Cycles is, product lines)
-  - `02-sales-process.md` (order lifecycle, sales territories, sales channels)
-  - `03-product-hierarchy.md` (category → subcategory → product model → product)
-  - `04-glossary.md` (SKU, MSRP, list price, standard cost, customer type, etc.)
-  - `05-reporting-conventions.md` (fiscal year, preferred KPIs, currency)
-- ⬜ **Task 7.3**: Verify `api/src/services/document_loaders.py` handles `.md` (if not, add it — the loader should already support it via the `unstructured` or plain-text path).
+- ✅ **Task 7.1**: Deleted `api/src/knowledge/DRACUT_sequence_PLC.pdf` (~118 KB) and `Tyngsborough Wellfield WTP O&M FINAL.pdf` (~33 MB). `.gitkeep` retained so the folder survives.
+- ✅ **Task 7.2**: Wrote 5 AdventureWorks markdown docs into `api/src/knowledge/`:
+  - `01-company-overview.md` — Adventure Works Cycles intro, fiscal year (Jul–Jun), 2011-05-31 → 2014-06-30 data window, four product lines, online vs. reseller channels.
+  - `02-sales-process.md` — order-line spine, revenue measure table (`sum(sod.linetotal)` preferred), date/status columns, territory groups, salesperson joins, customer type logic.
+  - `03-product-hierarchy.md` — 4-level hierarchy, `LEFT JOIN` rationale, model vs. product, list price vs. unitprice distinction, sales reasons table.
+  - `04-glossary.md` — plain-English definitions (SKU, MSRP, AOV, line total, total due, online/reseller, territory group, fiscal year, data window).
+  - `05-reporting-conventions.md` — house rules: revenue measure, default time grain = month, "last year" relative to latest order date, fiscal vs. calendar year default, top-N defaults, long-format output for charts, null handling for sub-assemblies + online orders, row-count caps.
+- ✅ **Task 7.3**: `api/src/services/document_loaders.py` already has a full `MarkdownLoader` class (`SUPPORTED_EXTENSIONS = {".md", ".markdown"}`) registered in `DocumentLoaderFactory.loaders`, with hierarchical section parsing from `#` headings and H1-based title extraction. No changes required — `.md` ingestion is first-class.
 
 ---
 
