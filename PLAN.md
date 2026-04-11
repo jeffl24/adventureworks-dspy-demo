@@ -59,7 +59,7 @@
   - Dropped the `REPORT_*_CONFIG_PATH` envs and the `/reports/` writable dir
   - Embedding-model prefetch stage now also guards on `ENABLE_KNOWLEDGE_SYSTEM` (not just `ENABLE_FACT_SYSTEM`)
   - No AWS CLI or `boto3` references remain.
-- ⬜ **Task 3.5**: Run `uv sync` (or `uv lock`) inside a Python 3.12 venv to regenerate `api/uv.lock` without removed deps. Commit the lockfile.
+- ✅ **Task 3.5**: Run `uv sync` (or `uv lock`) inside a Python 3.12 venv to regenerate `api/uv.lock` without removed deps. Commit the lockfile. — Resolved 185 packages for Python 3.12 (was 270+ under 3.13 with boto3/matplotlib/pdfplumber/etc).
 
 ---
 
