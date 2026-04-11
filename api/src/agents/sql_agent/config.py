@@ -178,18 +178,37 @@ class SQLAgentConfigLoader:
                         logger.warning(f"domainKnowledgeFromFile for {use_case_key} is not a dict, skipping")
                     else:
                         file_path = dk_config["path"]
-                        prompt_config = dk_config["prompt"]
-
-                        data = load_json_config(file_path)
-
+                        prompt_config = dk_config.get("prompt", {})
                         title = prompt_config.get("title", "DOMAIN KNOWLEDGE")
-                        item_format = prompt_config["item_format"]
 
-                        items_str = "\n".join(
-                            [f"        - {item_format.format(**item)}" for item in data]
-                        )
+                        # Determine format: explicit `format` key wins,
+                        # otherwise fall back to file extension.
+                        dk_format = dk_config.get("format")
+                        if not dk_format:
+                            dk_format = (
+                                "raw_markdown"
+                                if file_path.lower().endswith(".md")
+                                else "json_records"
+                            )
 
-                        domain_knowledge_str = f"{title}\n{items_str}"
+                        if dk_format == "raw_markdown":
+                            # Load the markdown file verbatim as a single
+                            # block of prose that the signature can embed.
+                            with open(file_path, "r", encoding="utf-8") as f:
+                                raw_markdown = f.read()
+                            domain_knowledge_str = f"{title}\n\n{raw_markdown}"
+                        elif dk_format == "json_records":
+                            data = load_json_config(file_path)
+                            item_format = prompt_config["item_format"]
+                            items_str = "\n".join(
+                                [f"        - {item_format.format(**item)}" for item in data]
+                            )
+                            domain_knowledge_str = f"{title}\n{items_str}"
+                        else:
+                            raise ValueError(
+                                f"Unsupported domainKnowledgeFromFile format "
+                                f"'{dk_format}' for use case {use_case_key}"
+                            )
 
                 except FileNotFoundError as e:
                     raise FileNotFoundError(

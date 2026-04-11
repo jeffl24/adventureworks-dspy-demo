@@ -96,7 +96,7 @@
   - Restore `max_attempts = 3`
   - Final pipeline: `schema_discovery → query_gen → execute → (retry on error up to 3x) → result_analyzer`
   - Keep token tracking, streaming `emit_status` events, `AgentPrediction` return shape
-- ⬜ **Task 5.3**: `api/src/agents/sql_agent/config.py`:
+- ✅ **Task 5.3**: `api/src/agents/sql_agent/config.py`:
   - Extend `SQLAgentConfigLoader` so `domainKnowledgeFromFile` can load a `.md` file as a single raw string (in addition to the existing JSON-records loader). Detect by extension.
 - ⬜ **Task 5.4**: `api/src/agents/sql_agent/__init__.py`: make sure it does not re-export removed symbols.
 - ⬜ **Task 5.5**: Grep the entire `api/src/` tree for `tag_lookup_tools`, `TagIdentificationSignature`, `_contains_forbidden_join`, `tags_telemetry_`, `sensor`, `plant`, `timescale` and fix any stragglers (imports, tests, docs).
