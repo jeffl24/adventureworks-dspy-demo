@@ -3,7 +3,7 @@ ChartingAgent - DSPy-compliant wrapper for the LangGraph-based charting workflow
 
 This agent generates data visualizations (charts) by:
 1. Understanding the user's visualization request
-2. Querying TimescaleDB for relevant data
+2. Querying the AdventureWorks PostgreSQL database for relevant data
 3. Selecting appropriate chart type (line, bar, pie, scatter, horizontal_bar)
 4. Formatting data for ECharts rendering
 
@@ -35,7 +35,7 @@ class ChartingAgent(DSPyAgentBase):
 
     This agent generates data visualizations (charts) by:
     1. Understanding the user's visualization request
-    2. Querying TimescaleDB for relevant data
+    2. Querying the AdventureWorks PostgreSQL database for relevant data
     3. Selecting appropriate chart type (line, bar, pie, scatter, horizontal_bar)
     4. Formatting data for ECharts rendering
 

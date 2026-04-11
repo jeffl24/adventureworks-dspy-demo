@@ -110,7 +110,7 @@ class DatabaseManager:
         primary_db = self.config_loader.get_primary_database()
 
         try:
-            # Create connection URL - both PostgreSQL and TimescaleDB use postgresql+asyncpg
+            # Create connection URL for PostgreSQL via asyncpg
             if primary_db.type == "postgresql":
                 # URL-encode username and password to handle special characters like @, :, /, etc.
                 encoded_user = quote_plus(primary_db.user)

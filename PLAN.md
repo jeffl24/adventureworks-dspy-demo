@@ -99,7 +99,19 @@
 - ✅ **Task 5.3**: `api/src/agents/sql_agent/config.py`:
   - Extend `SQLAgentConfigLoader` so `domainKnowledgeFromFile` can load a `.md` file as a single raw string (in addition to the existing JSON-records loader). Detect by extension.
 - ✅ **Task 5.4**: `api/src/agents/sql_agent/__init__.py`: make sure it does not re-export removed symbols. (Already clean — no `TagIdentificationSignature` / `tag_lookup_tools` re-exports to remove; all listed symbols still resolve.)
-- ⬜ **Task 5.5**: Grep the entire `api/src/` tree for `tag_lookup_tools`, `TagIdentificationSignature`, `_contains_forbidden_join`, `tags_telemetry_`, `sensor`, `plant`, `timescale` and fix any stragglers (imports, tests, docs).
+- ✅ **Task 5.5**: Grep the entire `api/src/` tree for `tag_lookup_tools`, `TagIdentificationSignature`, `_contains_forbidden_join`, `tags_telemetry_`, `sensor`, `plant`, `timescale` and fix any stragglers (imports, tests, docs). Fixes applied:
+  - Deleted stale in-tree notes: `api/src/agents/sql_agent/jeff_{database_schema_workings,sql_query_flow}.md`, `jeff-sql-agent-module-guide.md`, `api/src/test/jeff-BEGINNERS_GUIDE.md`.
+  - `api/src/agents/planner/agent_selector.py`: rewrote the planner routing signature away from water-treatment / sensor framing to AdventureWorks sales framing.
+  - `api/src/agents/sql_agent/database_tools.py`: dropped "both PostgreSQL and TimescaleDB" comment.
+  - `api/src/agents/charting_agent/charting_agent.py`: docstring now says "AdventureWorks PostgreSQL database" instead of "TimescaleDB".
+  - Deferred to other tasks: `settings.py` / `environment.py` / `app.py` CORS (Phase 6 Tasks 6.1–6.3), `computation_sandbox.py` comment (cosmetic), and the entire `api/src/agents/my_agent/` LangGraph charting pipeline (see Task 5.6 — too large for a straggler cleanup).
+- ⬜ **Task 5.6**: `api/src/agents/my_agent/` — legacy LangGraph charting pipeline:
+  - `DatabaseManager.py`: drop `sslmode="require"`, replace `RELEVANT_TABLES` with the AdventureWorks sales-subset list, rewrite the relationship hint text, swap "TimescaleDB" wording for "PostgreSQL".
+  - `SQLAgent.py`: rewrite the SQL generation + validation prompts to target AdventureWorks (remove tag_path / tags_telemetry_* examples; add AW revenue-by-month, top-products, territory-breakdown, ship-to geography examples).
+  - `TagMapper.py`: this module exists only to resolve human-readable sensor names to `tag_path` values; it is no longer meaningful for AdventureWorks. Either delete it and remove `resolve_tags` from `WorkflowManager`, or neuter it to a pass-through.
+  - `WorkflowManager.py` / `State.py`: drop tag-resolution node and any `tag_mappings` state fields.
+  - `graph_instructions.py`: update any tag-related hints.
+  - Goal: `charting_agent.ChartingAgent` can run end-to-end against the AdventureWorks DB and produce an ECharts payload for a sales question like "monthly revenue in 2013".
 
 ---
 
