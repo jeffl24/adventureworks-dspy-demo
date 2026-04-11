@@ -118,7 +118,7 @@
 
 ## Phase 6 — App wiring, config, and startup
 
-- ⬜ **Task 6.1**: `api/src/app_config/settings.py` — prune fields that no longer exist: `report_s3_bucket`, `gitlab_access_token`, `sagemaker_*`, `cognito_*`, any `timescale_*` helpers. Add `sql_agent_db_connection_string`, keep `enable_fact_system`, `enable_knowledge_system`, `enable_tracing`, `jwt_auth_mode` with default `"local"`.
+- ✅ **Task 6.1**: `api/src/app_config/settings.py` pruned — removed `report_s3_bucket`, `reports_storage_path`, `api_base_url`, `report_config_path`, `report_mapping_config_path`, `tag_mapping_config_path`, `gitlab_access_token`, `timescale_connection_string`, and the SageMaker ARN branch of `_is_url_or_arn`. Added `sql_agent_db_connection_string` pointing at the local AW container by default. LLM defaults switched to `gemini/gemini-2.5-flash`, MLflow defaults to `http://mlflow:5000` with experiment `AdventureWorks-DSPy-Demo`, `pg_collection_name` default is now `adventureworks_knowledge`. Kept `enable_fact_system`, `enable_knowledge_system`, `enable_tracing`, `jwt_auth_mode="local"`, and the individual `sql_agent_db_*` override fields (still used by `my_agent/DatabaseManager.py`). Production fail-fast validator now only checks `app_db_connection_string`.
 - ⬜ **Task 6.2**: `api/src/app_config/environment.py` — drop report env exports; keep DSPy/MLflow tracing setup but point MLflow at the local container URI.
 - ⬜ **Task 6.3**: `api/src/app.py`:
   - Remove report startup/shutdown hooks

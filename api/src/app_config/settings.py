@@ -12,16 +12,12 @@ from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-def _is_url_or_arn(v: str) -> bool:
-    """Check if value looks like a URL or SageMaker ARN."""
+def _is_url(v: str) -> bool:
+    """Check if value looks like an http(s) URL."""
     if not v or not isinstance(v, str):
         return False
     v = v.strip()
-    return (
-        v.startswith("http://")
-        or v.startswith("https://")
-        or v.startswith("arn:aws:sagemaker:")
-    )
+    return v.startswith("http://") or v.startswith("https://")
 
 
 class Settings(BaseSettings):
@@ -37,19 +33,21 @@ class Settings(BaseSettings):
     environment: str = Field(default="local", description="Environment: local, staging, production")
     debug: bool = Field(default=False, description="Debug mode")
 
-    # Database
+    # Database — app metadata DB (facts, knowledge embeddings, auth, etc.)
     app_db_connection_string: str = Field(
         default="postgresql+asyncpg://postgres:@postgres:5432/postgres",
         description="Main app database connection",
     )
-    timescale_connection_string: str = Field(
-        default="postgresql+asyncpg://postgres:@postgres:5432/timescale",
-        description="TimescaleDB connection",
+
+    # SQL agent DB — AdventureWorks (read-only target the SQL agent queries)
+    sql_agent_db_connection_string: str = Field(
+        default="postgresql+asyncpg://postgres:@adventureworks:5432/adventureworks",
+        description="AdventureWorks database connection (SQL agent target)",
     )
 
     # LLM
-    default_llm_model_id: str = Field(default="ollama/llama3.2", description="Default LLM model")
-    query_handling_llm_model_id: str = Field(default="ollama/llama3.2", description="Query handling model")
+    default_llm_model_id: str = Field(default="gemini/gemini-2.5-flash", description="Default LLM model")
+    query_handling_llm_model_id: str = Field(default="gemini/gemini-2.5-flash", description="Query handling model")
     sql_agent_llm_model_id: Optional[str] = Field(default=None, description="SQL agent model (defaults to default)")
     commentary_llm_model_id: Optional[str] = Field(default=None, description="Commentary model (defaults to default)")
     enable_dspy_cache: bool = Field(default=True, description="Enable DSPy cache")
@@ -80,14 +78,9 @@ class Settings(BaseSettings):
     # Agent
     agent_datetime_override: str = Field(default="", description="Override date for agents (demo)")
 
-    # Reports / storage
-    report_s3_bucket: Optional[str] = Field(default=None, description="S3 bucket for reports (None = local)")
-    reports_storage_path: str = Field(default="/home/worker/api/reports", description="Local reports path")
-    api_base_url: str = Field(default="http://localhost:8000", description="API base URL for signed URLs")
-
     # PGVector (env: PG_VECTOR_COLLECTION)
     pg_collection_name: str = Field(
-        default="legal_contracts",
+        default="adventureworks_knowledge",
         description="PGVector collection name",
         validation_alias="PG_VECTOR_COLLECTION",
     )
@@ -105,28 +98,14 @@ class Settings(BaseSettings):
     agent_config_path: str = Field(default="../config/agent-config.json", description="Agent config path")
     sql_agent_config_path: str = Field(default="../config/sql-agent-config.json", description="SQL agent config path")
     db_seed_file_path: str = Field(default="../config/db-seed.json", description="DB seed file path")
-    report_config_path: str = Field(
-        default="../config/report/config/default/config.json",
-        description="Report config path",
-    )
-    report_mapping_config_path: str = Field(
-        default="../config/report/mapping_config.json",
-        description="Report mapping config path",
-    )
-    tag_mapping_config_path: str = Field(
-        default="../config/report/tag_mapping_config.json",
-        description="Tag mapping config path",
-    )
     cors_allow_origins: str = Field(default="", description="CORS allowed origins (comma-separated)")
 
     # MLflow
-    mlflow_tracking_uri: str = Field(default="http://localhost:5000", description="MLflow tracking URI")
-    mlflow_experiment_name: str = Field(default="Reporting-Agent", description="MLflow experiment name")
+    mlflow_tracking_uri: str = Field(default="http://mlflow:5000", description="MLflow tracking URI")
+    mlflow_experiment_name: str = Field(default="AdventureWorks-DSPy-Demo", description="MLflow experiment name")
 
-    # GitLab
-    gitlab_access_token: Optional[str] = Field(default=None, description="GitLab access token")
-
-    # SQL Agent DB overrides
+    # SQL Agent DB overrides (used by the legacy my_agent LangGraph pipeline
+    # which reads host/port/etc. from individual env vars via DatabaseManager)
     sql_agent_db_host: Optional[str] = Field(default=None, description="Override SQL agent DB host")
     sql_agent_db_port: Optional[str] = Field(default=None, description="Override SQL agent DB port")
     sql_agent_db_name: Optional[str] = Field(default=None, description="Override SQL agent DB name")
@@ -141,7 +120,7 @@ class Settings(BaseSettings):
     # JWT Authentication (Django SimpleJWT integration)
     jwt_auth_mode: str = Field(
         default="local",
-        description="JWT auth mode: local (no verification), django (verify with JWT_SECRET_KEY), cognito (future)",
+        description="JWT auth mode: local (no verification), django (verify with JWT_SECRET_KEY)",
     )
     jwt_secret_key: str = Field(
         default="",
@@ -154,19 +133,18 @@ class Settings(BaseSettings):
     def strip_cors(cls, v: str) -> str:
         return (v or "").strip()
 
-    @field_validator("api_base_url", "client_app_hostname", "mlflow_tracking_uri", mode="after")
+    @field_validator("client_app_hostname", "mlflow_tracking_uri", mode="after")
     @classmethod
-    def validate_url_or_arn(cls, v: str) -> str:
+    def validate_url(cls, v: str) -> str:
         """Ensure URL-like fields are well-formed when non-empty."""
         if not v or not isinstance(v, str):
             return v or ""
         v = v.strip()
         if not v:
             return v
-        # Must look like URL or SageMaker ARN
-        if not _is_url_or_arn(v):
+        if not _is_url(v):
             raise ValueError(
-                f"Expected URL or ARN (http://, https://, arn:aws:sagemaker:...), got: {v[:50]}..."
+                f"Expected http(s) URL, got: {v[:50]}..."
             )
         return v
 
@@ -180,12 +158,7 @@ class Settings(BaseSettings):
         if local_postgres in self.app_db_connection_string:
             raise ValueError(
                 "APP_DB_CONNECTION_STRING appears to be default local value. "
-                "Set production RDS connection in production."
-            )
-        if local_postgres in self.timescale_connection_string:
-            raise ValueError(
-                "TIMESCALE_CONNECTION_STRING appears to be default local value. "
-                "Set production Timescale connection in production."
+                "Set production connection in production."
             )
         # When using Django JWT in production, secret must be set
         if self.jwt_auth_mode.lower() == "django" and not self.jwt_secret_key:
