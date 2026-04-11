@@ -20,15 +20,13 @@ function generateConfig() {
   let template = fs.readFileSync(templatePath, 'utf8');
   
   // Check if required environment variables are set
-  if (!process.env.API_HOST || !process.env.CLIENT_HOST) {
-    console.error('Required environment variables API_HOST and CLIENT_HOST must be set');
+  if (!process.env.API_HOST) {
+    console.error('Required environment variable API_HOST must be set');
     process.exit(1);
   }
-  
+
   // Replace placeholders
-  const config = template
-    .replace(/\$API_HOSTNAME/g, process.env.API_HOST)
-    .replace(/\$CLIENT_HOSTNAME/g, process.env.CLIENT_HOST);
+  const config = template.replace(/\$API_HOSTNAME/g, process.env.API_HOST);
   
   // Write the generated config
   fs.writeFileSync(outputPath, config);

@@ -1,7 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { Message, MessageType } from "../types";
 import ChatItemInterface from "../components/ChatItemInterface";
-import { mockSignedSourceUrl } from "./mocks/responses";
 import { renderWithProvider } from "./utils/renderWithProvider";
 import { vi } from "vitest";
 import { getAuthorizedHeaders } from "../utils/authUtils";
@@ -20,20 +19,16 @@ describe("ChatItemInterface Component", () => {
     message_tokens: "2000"
   };
 
-  test("renders source link correctly", async () => {
+  test("renders source chip (read-only in local mode)", async () => {
     renderWithProvider(<ChatItemInterface message={mockMessage} onScrollToElement={() => {}}/>);
 
     const button = await screen.findByLabelText("Source(s)");
     expect(button).toBeInTheDocument();
 
-    // Simulate the button click to reveal the links
+    // Expand the sources list and confirm the source appears — in local mode
+    // it renders as a non-clickable chip, not a signed-URL link.
     fireEvent.click(button);
-    
-    await waitFor(() => {
-      const linkButton = screen.getByRole("link", { name: /doc1.pdf/i });
-      expect(linkButton).toBeInTheDocument();
-      expect(linkButton).toHaveAttribute("href", mockSignedSourceUrl.url);
-    });
+    expect(await screen.findByText(/doc1\.pdf/i)).toBeInTheDocument();
   });
 
   test("displays loading spinner while fetching Polly presigned URL", async () => {

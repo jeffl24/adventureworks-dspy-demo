@@ -84,9 +84,9 @@ const Header: React.FC<HeaderInputProps> = ({
           </>
         )}
 
-        {/* Bot Selection */}
+        {/* App title */}
         <Typography component="div" noWrap sx={{ color: 'header.text' }}>
-          Turing WTP Analysis 
+          🚴 AdventureWorks SQL Chat
         </Typography>
 
         {/* Left Spacer */}

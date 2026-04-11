@@ -36,14 +36,10 @@ function getAuthSession(): Promise<AuthSession> {
 
 function redirectToLoginPage(): void {
   // Local mode: no-op. The backend accepts any (or no) Bearer token.
-  // eslint-disable-next-line no-console
-  console.log('Local mode: redirectToLoginPage is a no-op');
 }
 
 function configureAuth(): void {
   // Local mode: nothing to configure.
-  // eslint-disable-next-line no-console
-  console.log('Local mode: configureAuth is a no-op');
 }
 
 export { getAuthSession, configureAuth, redirectToLoginPage };

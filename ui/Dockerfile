@@ -3,19 +3,17 @@ FROM node:18-alpine
 
 WORKDIR /app
 
-# Build arguments for API and Client host configuration
+# Build arguments for API host configuration
 ARG API_HOST=http://localhost:8000
-ARG CLIENT_HOST=http://localhost:5173
 
-# Set as environment variables for use during build
+# Set as environment variable for use during build
 ENV API_HOST=${API_HOST}
-ENV CLIENT_HOST=${CLIENT_HOST}
 
 # Copy source code
 COPY . .
 RUN npm install
 
-# Build with the provided API_HOST and CLIENT_HOST
+# Build with the provided API_HOST
 # Use build:docker which reads from environment variables instead of hardcoding
 RUN npm run build:docker
 

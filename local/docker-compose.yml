@@ -141,9 +141,9 @@ services:
       - app-network
 
   # ---------------------------------------------------------------------------
-  # UI — Vite dev server. Build args point the client at the local API and
-  # the client-side hostname (used for CORS + OAuth callback logic). The
-  # ui/ folder is populated in Phase 10.
+  # UI — Vite dev server. The build arg points the client at the local API
+  # (the local-only build no longer needs a CLIENT_HOST since there is no
+  # OAuth callback). The ui/ folder is populated in Phase 10.
   # ---------------------------------------------------------------------------
   ui:
     build:
@@ -151,12 +151,10 @@ services:
       dockerfile: Dockerfile
       args:
         API_HOST: ${EC2_API_HOST:-http://localhost:8000}
-        CLIENT_HOST: ${EC2_CLIENT_HOST:-http://localhost:5173}
     image: adventureworks-dspy-demo/ui:local
     container_name: aw-dspy-ui
     environment:
       VITE_API_HOST: ${EC2_API_HOST:-http://localhost:8000}
-      VITE_CLIENT_HOST: ${EC2_CLIENT_HOST:-http://localhost:5173}
     ports:
       - "5173:5173"
     volumes:

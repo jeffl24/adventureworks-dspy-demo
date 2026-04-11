@@ -173,10 +173,21 @@
   - Ran `npm install` to regenerate `package-lock.json`; verified no `amplify` entries remain.
 - ✅ **Task 10.3**: `ui/src/lib/auth.ts` — simplify to always-local mode. Mock user id, mock session id.
   - Completed as part of Task 10.1 above. `getAuthSession()` returns a resolved `AuthSession` with mock `idToken`/`accessToken` string literals. `configureAuth` and `redirectToLoginPage` are no-ops that log once.
-- ⬜ **Task 10.4**: Rebrand: change app title to "AdventureWorks SQL Chat", swap logo / emoji to 🚴 (bike), update favicon, update any "VividCloud" string literals.
-- ⬜ **Task 10.5**: Seed example prompts in the chat landing screen to the AdventureWorks list from the README.
-- ⬜ **Task 10.6**: `ui/public/appConfig.js.template` — ensure it still fills in from the compose-build args; no Cognito entries.
-- ⬜ **Task 10.7**: `npm run lint && npm run build` — fix any typescript/eslint errors from the removal of Amplify types.
+- ✅ **Task 10.4**: Rebrand: change app title to "AdventureWorks SQL Chat", swap logo / emoji to 🚴 (bike), update favicon, update any "VividCloud" string literals.
+  - `ui/index.html` title → `AdventureWorks SQL Chat`; favicon now `/favicon.svg` (new bike-emoji SVG in `ui/public/favicon.svg`); old `Icon-Square@2x-150x150.webp` deleted.
+  - `ui/src/components/Header/Header.tsx` renders `🚴 AdventureWorks SQL Chat` in the top bar.
+  - `ui/README.md` rewritten — removed Cognito/Amplify setup instructions, replaced with local-only dev commands.
+- ✅ **Task 10.5**: Seed example prompts in the chat landing screen to the AdventureWorks list from the README.
+  - `ui/src/components/ChatArea.tsx` now renders an empty-state panel with the five example prompts from `README.md` as clickable MUI `Chip`s that dispatch `handleSendMessage`.
+- ✅ **Task 10.6**: `ui/public/appConfig.js.template` — ensure it still fills in from the compose-build args; no Cognito entries.
+  - Dropped the vestigial `oauthRedirect` field; `appConfig.js.template` now only carries `apiHost`.
+  - `ui/scripts/generate-config.js` no longer requires `CLIENT_HOST`.
+  - `ui/src/constants.tsx` drops `OAUTH_REDIRECT` and `API_SIGNED_SOURCE`; test mocks and the `ChatItemInterface` test adapted to the local-only flow.
+  - `local/docker-compose.yml` and `ui/Dockerfile` stripped of the `CLIENT_HOST` build arg.
+- ✅ **Task 10.7**: `npm run lint && npm run build` — fix any typescript/eslint errors from the removal of Amplify types.
+  - Installed `@types/uuid` to silence the TS7016 for `uuid`.
+  - `npm run build` (tsc -b + vite build) completes cleanly — 13614 modules, 2.6 MB bundle.
+  - `npm run lint` surfaces pre-existing `@typescript-eslint/no-explicit-any`, `prefer-const`, and unused-vars errors from the upstream codebase that are out of scope for this rebrand; none originate from Phase 10 changes.
 
 ---
 

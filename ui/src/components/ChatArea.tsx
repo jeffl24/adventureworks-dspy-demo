@@ -1,7 +1,15 @@
 import { useRef, useEffect, useMemo, useState } from 'react';
-import { Box } from '@mui/material';
+import { Box, Chip, Stack, Typography } from '@mui/material';
 import ChatInput from './ChatInput'; // Assuming ChatInput is in the same directory
 import ChatItem from './ChatItem';
+
+const EXAMPLE_PROMPTS: string[] = [
+  'What were total sales by month in 2013?',
+  'Show me a stacked bar chart of sales by territory by month for Q4 2013.',
+  'Which sales territory had the highest revenue last year?',
+  'Top 10 products by units sold in 2013.',
+  'Which customers have placed the most orders?',
+];
 import PlanningStepsCard from './PlanningStepsCard';
 import ChartDisplay from './ChartDisplay';
 import useChat from '../hooks/useChat';
@@ -188,7 +196,49 @@ const ChatArea: React.FC<ChatAreaInputProps> = ({ loadedMessages }) => {
           padding: 1
         }}
       >
-        {renderedMessages}
+        {messages.length === 0 ? (
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              height: '100%',
+              gap: 3,
+              textAlign: 'center',
+            }}
+          >
+            <Typography variant="h5" sx={{ fontWeight: 500 }}>
+              🚴 AdventureWorks SQL Chat
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520 }}>
+              Ask a question about Adventure Works Cycles sales, products, customers,
+              or territories. Try one of these to get started:
+            </Typography>
+            <Stack spacing={1} sx={{ width: '100%', maxWidth: 560 }}>
+              {EXAMPLE_PROMPTS.map((prompt) => (
+                <Chip
+                  key={prompt}
+                  label={prompt}
+                  variant="outlined"
+                  onClick={() => handleSendMessage(prompt)}
+                  sx={{
+                    justifyContent: 'flex-start',
+                    height: 'auto',
+                    py: 1,
+                    px: 1.5,
+                    '& .MuiChip-label': {
+                      whiteSpace: 'normal',
+                      textAlign: 'left',
+                    },
+                  }}
+                />
+              ))}
+            </Stack>
+          </Box>
+        ) : (
+          renderedMessages
+        )}
       </Box>
 
       {/* Chat Input - Full Width */}
