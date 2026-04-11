@@ -1,0 +1,187 @@
+# =============================================================================
+# adventureworks-dspy-demo — local development stack
+# =============================================================================
+# Four services, one shared bridge network, one root .env file:
+#
+#   postgres    — pgvector/pg16 base + AdventureWorks OLTP data baked in
+#                 (built from ../docker/postgres/Dockerfile with repo-root
+#                 build context so the initdb scripts can see data/adventureworks/)
+#   mlflow      — MLflow tracking server (local SQLite backend, file artifacts)
+#   api         — FastAPI DSPy agent backend (built from ../api/Dockerfile)
+#   ui          — Vite dev server (built from ../ui/Dockerfile)
+#
+# Usage:
+#   cp ../.env.example ../.env   # then edit GEMINI_API_KEY
+#   docker compose -f local/docker-compose.yml --env-file ../.env up -d --build
+#
+# The repo's Makefile wraps this as `make up` / `make down` / `make logs`.
+# =============================================================================
+
+name: adventureworks-dspy-demo
+
+services:
+  # ---------------------------------------------------------------------------
+  # PostgreSQL — one container, two logical databases:
+  #   - postgres       (app DB: chat, facts, knowledge embeddings)
+  #   - adventureworks (OLTP data queried by the SQL agent)
+  # initdb scripts in docker/postgres/initdb/ create + populate both on
+  # first boot. Data persists in the `pgdata` named volume afterwards.
+  # ---------------------------------------------------------------------------
+  postgres:
+    build:
+      context: ..
+      dockerfile: docker/postgres/Dockerfile
+    image: adventureworks-dspy-demo/postgres:local
+    container_name: aw-dspy-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres123!}
+      POSTGRES_DB: postgres
+    ports:
+      - "54320:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - app-network
+
+  # ---------------------------------------------------------------------------
+  # MLflow tracking server — used by the DSPy agents for trace logging.
+  # Backend store is a SQLite DB on the mlflowdata volume; artifacts live on
+  # the same volume. No S3, no remote backend.
+  # ---------------------------------------------------------------------------
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.17.2
+    container_name: aw-dspy-mlflow
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    ports:
+      - "5001:5000"
+    volumes:
+      - mlflowdata:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health').read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - app-network
+
+  # ---------------------------------------------------------------------------
+  # API — FastAPI + DSPy agents. Source-mounted read-only for fast iteration
+  # via uvicorn --reload. Waits for postgres and mlflow to be healthy before
+  # starting so the startup hooks (Alembic migrations + MLflow configuration)
+  # don't race the dependencies.
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: ..
+      dockerfile: api/Dockerfile
+      args:
+        DEV_MODE: "true"
+    image: adventureworks-dspy-demo/api:local
+    container_name: aw-dspy-api
+    env_file:
+      - ../.env
+    environment:
+      # Override the in-container DB host so the connection strings from
+      # .env (which default to host=postgres for compose) resolve correctly.
+      ENVIRONMENT: local
+      SQL_AGENT_DB_HOST: postgres
+      SQL_AGENT_DB_PORT: "5432"
+      SQL_AGENT_DB_NAME: adventureworks
+      SQL_AGENT_DB_USER: postgres
+      SQL_AGENT_DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres123!}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres123!}
+      POSTGRES_DB: postgres
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../api/src:/home/worker/api/src:ro
+      - ../config:/home/worker/api/config:ro
+      - ../data:/home/worker/api/data:ro
+      - ../.env:/home/worker/api/.env:ro
+    command:
+      - python
+      - -m
+      - uvicorn
+      - src.app:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - /home/worker/api/src
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/status').read() else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    networks:
+      - app-network
+
+  # ---------------------------------------------------------------------------
+  # UI — Vite dev server. Build args point the client at the local API and
+  # the client-side hostname (used for CORS + OAuth callback logic). The
+  # ui/ folder is populated in Phase 10.
+  # ---------------------------------------------------------------------------
+  ui:
+    build:
+      context: ../ui
+      dockerfile: Dockerfile
+      args:
+        API_HOST: ${EC2_API_HOST:-http://localhost:8000}
+        CLIENT_HOST: ${EC2_CLIENT_HOST:-http://localhost:5173}
+    image: adventureworks-dspy-demo/ui:local
+    container_name: aw-dspy-ui
+    environment:
+      VITE_API_HOST: ${EC2_API_HOST:-http://localhost:8000}
+      VITE_CLIENT_HOST: ${EC2_CLIENT_HOST:-http://localhost:5173}
+    ports:
+      - "5173:5173"
+    volumes:
+      - ../ui/src:/app/src:ro
+      - ../ui/public:/app/public:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - app-network
+
+# =============================================================================
+# Named volumes — survive `docker compose down`, wiped by `docker compose down -v`.
+# =============================================================================
+volumes:
+  pgdata:
+    name: aw-dspy-pgdata
+  mlflowdata:
+    name: aw-dspy-mlflowdata
+
+# =============================================================================
+# Shared bridge network. All inter-service DNS names (postgres, mlflow, api)
+# resolve on this network.
+# =============================================================================
+networks:
+  app-network:
+    name: aw-dspy-net
+    driver: bridge
