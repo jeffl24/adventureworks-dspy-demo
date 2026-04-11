@@ -5,12 +5,6 @@ from pydantic import BaseModel
 from src.db.user_session.model import PlanningSession
 
 
-class SignedURL(BaseModel):
-    """ response for signed url request """
-    key: str
-    url: str
-
-
 class MessageResponse(BaseModel):
     """ response model for routes that return a dictionary with a single key "message" """
     message: str

@@ -17,11 +17,9 @@ from .response_models import (
     MessageResponse,
     NotAuthorizedResponse,
     NotFoundResponse,
-    SignedURL,
     GetAllUserSessionsResponse,
     GetUserSessionResponse,
 )
-from .signed_url_endpoints import get_signed_url
 from .sql_agent_endpoints import sql_agent_stream_endpoint
 from .tokens_endpoints import get_token_usage, get_token_usage_current_user
 from src.app_config.environment import ENABLE_FACT_SYSTEM
@@ -82,14 +80,6 @@ protected_routes.add_api_route(
     endpoint=get_token_usage,
     methods=["GET"],
     response_model=UserTokenUsage,
-)
-
-# import route for signing URLs
-protected_routes.add_api_route(
-    "/sign_url/{file_path:path}",
-    endpoint=get_signed_url,
-    methods=["GET"],
-    response_model=SignedURL,
 )
 
 # user session routes
