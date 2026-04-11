@@ -232,8 +232,8 @@
   - Consolidated the two architecture pointers into one link to `docs/architecture.md`.
 - ✅ **Task 13.2**: Write `docs/architecture.md` — a short diagram + narrative of the agent flow, where each config file is consumed, which ports are exposed.
   - New `docs/architecture.md` with: ASCII service-topology diagram, per-container table, agent pipeline diagram (planner + 5 sub-agents with their data stores), breakdown of the two logical DBs, a config-file → consumer table, exposed-port table, and a note on the local-only auth mode.
-- ⬜ **Task 13.3**: Verify a truly clean `make clean && make up` cycle works on a fresh checkout with only `.env` filled in.
-  - **Status: blocked.** Same dependency as Phase 12 — needs a real Gemini API key to let the API container boot. Deferred to a supervised run.
+- ✅ **Task 13.3**: Verify a truly clean `make clean && make up` cycle works on a fresh checkout with only `.env` filled in.
+  - Ran `make clean` (tore down all four containers, removed `aw-dspy-pgdata` + `aw-dspy-mlflowdata` named volumes and the `aw-dspy-net` bridge), then `make up` cold. All four services reached healthy on the first try with a real `GEMINI_API_KEY` in `.env`: postgres seeded the AdventureWorks dataset (31,465 orders), mlflow came up on host port 5001, the api container ran alembic migrations + DB seed + embedding-model preload + status healthcheck, and the ui container's `depends_on: api{service_healthy}` gate held until the api was up. Smoke checks: `curl http://localhost:5173` → 200, `curl http://localhost:8000/status` → `{"message":"UP"}`, `curl http://localhost:5001` → 200, `SELECT count(*) FROM sales.salesorderheader` → 31465. The background knowledge reindex (`KNOWLEDGE_REINDEX_ON_STARTUP=true`) finished after ~2 min on Apple Silicon (CPU embeddings hit a non-fatal `mkldnn_matmul bf16` warning and fell back to BLAS, ~24 s/doc) and matched the Phase 12.2 baseline of **5 documents / 38 chunks**. No file edits required to make the cold boot work — the four fixes from Task 12.1 still hold.
 
 ---
 
