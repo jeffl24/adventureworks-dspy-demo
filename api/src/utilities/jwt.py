@@ -1,10 +1,9 @@
 """
-JWT Validation — supports local (dev), Django SimpleJWT, and Cognito (future).
+JWT Validation — supports local (dev) and Django SimpleJWT modes.
 
 Modes:
 - local: No signature verification; accepts any JWT or no token (mock user)
 - django: Verifies tokens signed with JWT_SECRET_KEY (Django SECRET_KEY); expects username claim
-- cognito: (future) Cognito JWKS validation
 """
 
 import logging
@@ -104,12 +103,8 @@ async def verify_token(
             claims = _verify_django_token(
                 token, secret_key, settings.jwt_algorithm or "HS256"
             )
-        elif auth_mode == "cognito":
-            # Future: Cognito JWKS validation
-            logger.warning("JWT_AUTH_MODE=cognito not yet implemented, falling back to local")
-            claims = _verify_local_token(token)
         else:
-            # local or unknown
+            # local or unknown — no signature verification
             claims = _verify_local_token(token)
 
         username = _extract_username(claims)
