@@ -159,7 +159,9 @@ services:
       - "5173:5173"
     volumes:
       - ../ui/src:/app/src:ro
-      - ../ui/public:/app/public:ro
+      # public/ is mounted read-write because build:config writes appConfig.js
+      # at container start from the template + $API_HOST.
+      - ../ui/public:/app/public
     depends_on:
       api:
         condition: service_healthy

@@ -95,9 +95,9 @@ class Settings(BaseSettings):
     )
 
     # Config paths
-    agent_config_path: str = Field(default="../config/agent-config.json", description="Agent config path")
-    sql_agent_config_path: str = Field(default="../config/sql-agent-config.json", description="SQL agent config path")
-    db_seed_file_path: str = Field(default="../config/db-seed.json", description="DB seed file path")
+    agent_config_path: str = Field(default="config/agent-config.json", description="Agent config path")
+    sql_agent_config_path: str = Field(default="config/sql-agent-config.json", description="SQL agent config path")
+    db_seed_file_path: str = Field(default="config/db-seed.json", description="DB seed file path")
     cors_allow_origins: str = Field(default="", description="CORS allowed origins (comma-separated)")
 
     # MLflow

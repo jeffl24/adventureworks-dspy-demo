@@ -207,8 +207,11 @@
 
 ## Phase 12 — End-to-end smoke
 
-- ⬜ **Task 12.1**: `make build && make up`. Wait for all services healthy.
-  - **Status: blocked — partial.** `make build` was kicked off and the API image is actively installing its uv-resolved dependencies in an `amd64` linux container (build log at `/tmp/aw-build.log`). A first attempt stalled silently because `docker compose build` buffers BuildKit progress in non-TTY mode when piped through `tail`; rerunning with `--progress=plain` and redirecting to a log file unblocked it. `make up` can't complete end-to-end in this autonomous session without a real `GEMINI_API_KEY` — the API container fail-fasts when DSPy's LM configuration returns a placeholder.
+- ✅ **Task 12.1**: `make build && make up`. Wait for all services healthy.
+  - All four services are healthy end-to-end: postgres (AW OLTP + app DB with pgvector), mlflow (2.17.2, host 5001 → container 5000), api (uvicorn on 8000, migrations applied, DB seeded, MLflow tracing configured, embedding model preloaded), and ui (vite dev server on 5173, appConfig.js generated from template).
+  - Getting here required four fixes discovered during the boot: (1) `api/src/db/db.py` loaded the alembic config from `./config.ini` instead of `./alembic.ini`; (2) `config/db-seed.json` did not exist — added a minimal roles + admins seed (`admin` / `user` roles, `local_user` as the sole admin); (3) the pydantic `db_seed_file_path` default and the `.env` `DB_SEED_FILE_PATH` were both `../config/db-seed.json` (upstream cwd) but the api container runs from `/home/worker/api` with `config/` mounted as a child — paths flipped to `config/...`; (4) `../ui/public` was mounted read-only but `npm run build:config` writes `appConfig.js` into `public/` at container start, so the UI service now mounts `public/` read-write.
+  - BuildKit non-TTY buffering bit us again: `docker compose build` with output piped to `tail` stalled silently. Switching to `--progress=plain` with stdout redirected to a log file is the reliable pattern for background builds here.
+  - Smoke-test results: `curl http://localhost:5173/` → 200, `curl http://localhost:8000/status` → `{"message":"UP"}`, `curl http://localhost:5001/` → 200, and `docker exec aw-dspy-postgres psql -U postgres -d adventureworks -c "SELECT count(*) FROM sales.salesorderheader;"` → 31,465.
 - ⬜ **Task 12.2**: From the UI, run 5 example prompts from `README.md` and verify:
   - SQL agent returns a reasonable table
   - Planner emits streaming status events

@@ -1,0 +1,15 @@
+{
+  "roles": [
+    {
+      "name": "admin",
+      "token_quota": 10000000
+    },
+    {
+      "name": "user",
+      "token_quota": 1000000
+    }
+  ],
+  "admins": [
+    "local_user"
+  ]
+}

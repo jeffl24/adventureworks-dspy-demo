@@ -40,7 +40,7 @@ engine = create_async_engine(
 # Create sessionmaker once at module level for efficiency
 AsyncSessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
-alembic_cfg = Config("./config.ini")
+alembic_cfg = Config("./alembic.ini")
 logger = logging.getLogger(__name__)
 
 
