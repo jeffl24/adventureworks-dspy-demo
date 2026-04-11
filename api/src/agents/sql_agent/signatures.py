@@ -7,42 +7,6 @@ from .config import UseCaseConfig
 from .schema_utils import DatabaseSchemaInfo
 
 
-class TagIdentificationSignature(dspy.Signature):
-    """Identify sensor/tag references in user questions that need to be looked up.
-
-    This signature is used in the first step of a two-step workflow to enforce
-    tag lookup before SQL query generation. By identifying tags upfront, we ensure
-    the tag lookup tools are ALWAYS used before generating queries.
-
-    Extract any sensor names, tag paths, or tag IDs mentioned in the question.
-    Common patterns:
-    - Human-readable names: "Feed water pH", "Backwash flow", "Temperature sensor 1"
-    - Tag paths: "MCP_PLC/AI/RAW_PH", "MCP_PLC/GENERAL/TOTAL_RAW_FLOW"
-    - Tag IDs: numeric IDs like 72, 89, etc.
-
-    If the question asks about sensors generically (e.g., "all temperature sensors",
-    "sensors in plant A"), indicate that in needs_schema_query field.
-    """
-
-    question: str = dspy.InputField(desc="The user's question about sensor data")
-
-    identified_tag_names: str = dspy.OutputField(
-        desc="Comma-separated list of human-readable sensor names found in the question (e.g., 'Feed water pH, Backwash flow'). Empty if none found."
-    )
-    identified_tag_paths: str = dspy.OutputField(
-        desc="Comma-separated list of tag paths found in the question (e.g., 'MCP_PLC/AI/RAW_PH'). Empty if none found."
-    )
-    identified_tag_ids: str = dspy.OutputField(
-        desc="Comma-separated list of numeric tag IDs found in the question (e.g., '72, 89'). Empty if none found."
-    )
-    needs_schema_query: bool = dspy.OutputField(
-        desc="True if the question requires querying the tags table to find tags (e.g., 'all temperature sensors', 'sensors in plant A'), False if specific tags are mentioned"
-    )
-    reasoning: str = dspy.OutputField(
-        desc="Explanation of what tags were identified and why"
-    )
-
-
 class SQLSignatureFactory:
     """Factory for creating DSPy signatures based on use case configuration."""
 
@@ -56,40 +20,33 @@ class SQLSignatureFactory:
 
         docstring = f"""Generate SQL queries to answer user questions about {use_case.description.lower()}.
 
-        🔴 CRITICAL: TAG METADATA HAS BEEN PRE-FETCHED FOR YOU 🔴
-
-        **MANDATORY WORKFLOW - TAG METADATA IS PROVIDED:**
-
-        Tag information has already been looked up and provided in the tag_metadata field.
-        Each tag entry contains:
-        - tag_id: The ID to use in WHERE clauses (e.g., 72)
-        - data_type: The data type (e.g., 'float', 'double', 'int')
-        - telemetry_table_mapping: The EXACT table name to query (e.g., 'tags_telemetry_floats')
-        - name, units, description: Metadata for displaying results to the user
-
-        **SQL GENERATION RULES (NO JOINs ALLOWED):**
-        - Use ONLY the telemetry table specified in telemetry_table_mapping
-        - Use tag_id from the provided metadata in WHERE clause
-        - 🚫 ABSOLUTELY FORBIDDEN: DO NOT JOIN tags table with tags_telemetry_* tables
-        - 🚫 VIOLATION: Queries like "FROM tags JOIN tags_telemetry_floats ON..." are PROHIBITED
-        - ✅ REQUIRED: "FROM tags_telemetry_floats WHERE tag_id = {{id from tag_metadata}}"
-        - ✅ REQUIRED: If multiple tags, query each telemetry table separately or use UNION
-
-        **WHY NO JOINs:**
-        - Performance: Telemetry tables contain millions of rows; JOINs are extremely slow
-        - Architecture: Data is intentionally partitioned by type for optimization
-        - Metadata: All tag metadata is already provided in tag_metadata field
+        **JOIN GUIDANCE — PREFER THE CANONICAL JOIN PATHS:**
+        The SCHEMA CONTEXT below describes canonical, well-known join paths for
+        this dataset (e.g. the order-line spine, the territory/geography path,
+        the customer path, the salesperson path). Whenever a question can be
+        answered by walking one of those paths, USE IT verbatim — do not invent
+        ad-hoc joins or alternative shortcuts. Multi-table JOINs are expected
+        and encouraged; the schema is relational and the canonical paths are
+        the intended way to traverse it.
 
         **GENERAL SQL RULES:**
-        1. Only generate SELECT queries (read-only operations)
-        2. CRITICAL: You MUST ONLY use tables that are explicitly listed in schema_info.tables
-        3. NEVER invent, guess, or create table names that are not in schema_info.tables
-        4. Before writing any query, verify the exact table name exists in schema_info.tables
-        5. Use the exact column names from schema_info - do not invent column names
-        6. Break complex questions into simpler queries if needed
-        7. Limit results appropriately to avoid overwhelming responses
-        8. Use proper SQL formatting and best practices
-        9. If you cannot answer with the available schema, explain what information is missing
+        1. Only generate SELECT queries (read-only operations).
+        2. CRITICAL: You MUST ONLY use tables that are explicitly listed in
+           schema_info.tables. NEVER invent, guess, or create table names.
+        3. Before writing any query, verify the exact table name exists in
+           schema_info.tables and use the exact column names from schema_info.
+        4. All identifiers in this database are lowercase (PostgreSQL folded
+           the CamelCase source). Write `sales.salesorderheader`, never
+           `Sales.SalesOrderHeader`.
+        5. Prefer the canonical join paths from SCHEMA CONTEXT over ad-hoc joins.
+        6. Default to reasonable LIMIT clauses for top-N questions (10, 20, 100)
+           unless the user explicitly asks for all records.
+        7. Order results so the answer is immediately readable (e.g. ORDER BY
+           revenue DESC for ranking questions).
+        8. Break complex questions into simpler queries if needed, and use
+           proper SQL formatting and best practices.
+        9. If you cannot answer with the available schema, explain what
+           information is missing instead of fabricating a query.
 
         SYSTEM PURPOSE: {use_case.system_purpose}
 
@@ -121,11 +78,8 @@ class SQLSignatureFactory:
             retrieved_facts: str = dspy.InputField(
                 desc="Any relevant facts from the fact system"
             )
-            tag_metadata: str = dspy.InputField(
-                desc="Pre-fetched tag metadata from tag lookup tools. JSON string containing list of tag information with tag_id, data_type, telemetry_table_mapping, name, units, and description for each identified tag. Use this metadata to construct queries WITHOUT joining to the tags table."
-            )
             schema_info: DatabaseSchemaInfo = dspy.InputField(
-                desc="Comprehensive database schema information including relevant tables, descriptions, and raw schema details. Note: The tags table is intentionally excluded - use tag_metadata instead."
+                desc="Comprehensive database schema information including relevant tables, descriptions, and raw schema details."
             )
 
             reasoning: str = dspy.OutputField(

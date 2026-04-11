@@ -84,7 +84,7 @@
 
 ## Phase 5 — SQL agent refactor
 
-- ⬜ **Task 5.1**: `api/src/agents/sql_agent/signatures.py`:
+- ✅ **Task 5.1**: `api/src/agents/sql_agent/signatures.py`:
   - Delete `TagIdentificationSignature`
   - Remove `tag_metadata` input field from the SQL query signature
   - Remove the "🚫 NO JOINs" language from the query signature docstring/prompt
