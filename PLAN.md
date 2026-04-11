@@ -220,8 +220,11 @@
 
 ## Phase 13 — Docs and polish
 
-- ⬜ **Task 13.1**: Expand `README.md` with a troubleshooting section (common errors: missing Gemini key, port in use, pgvector extension not found).
-- ⬜ **Task 13.2**: Write `docs/architecture.md` — a short diagram + narrative of the agent flow, where each config file is consumed, which ports are exposed.
+- ✅ **Task 13.1**: Expand `README.md` with a troubleshooting section (common errors: missing Gemini key, port in use, pgvector extension not found).
+  - Added a **Troubleshooting** section covering: missing UI apiHost config, missing `GEMINI_API_KEY`, port-in-use collisions (incl. the macOS AirPlay 5000 workaround), pgvector extension not available, Alembic chain breaks, and empty fact/knowledge results on a cold DB.
+  - Consolidated the two architecture pointers into one link to `docs/architecture.md`.
+- ✅ **Task 13.2**: Write `docs/architecture.md` — a short diagram + narrative of the agent flow, where each config file is consumed, which ports are exposed.
+  - New `docs/architecture.md` with: ASCII service-topology diagram, per-container table, agent pipeline diagram (planner + 5 sub-agents with their data stores), breakdown of the two logical DBs, a config-file → consumer table, exposed-port table, and a note on the local-only auth mode.
 - ⬜ **Task 13.3**: Verify a truly clean `make clean && make up` cycle works on a fresh checkout with only `.env` filled in.
 
 ---
