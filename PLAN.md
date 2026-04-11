@@ -19,8 +19,8 @@
 
 - ⬜ **Task 1.1**: Clone `https://github.com/lorint/AdventureWorks-for-Postgres` into a temp dir, run its `install.sh` locally against a throwaway postgres (or follow its instructions to generate `install.sql` + the CSV data files). Verify the resulting database loads and contains the 5 standard schemas (`sales`, `production`, `person`, `humanresources`, `purchasing`).
 - ⬜ **Task 1.2**: Commit the generated `install.sql` and all CSV data files into `data/adventureworks/` so the postgres image is fully reproducible and offline.
-- ⬜ **Task 1.3**: Write `data/adventureworks/README.md` documenting provenance, the license (MIT on lorint's repo), and the exact steps used to regenerate the files.
-- ⬜ **Task 1.4**: Hand-document the sales-focused "canonical join paths" the SQL agent should prefer — e.g. `sales.salesorderheader` → `sales.salesorderdetail` → `production.product` → `production.productsubcategory` → `production.productcategory`, plus the `sales.customer` → `person.person` / `sales.store` path and `sales.salesterritory`. Save as `docs/canonical-joins.md` (used later by Phase 4).
+- ✅ **Task 1.3**: Write `data/adventureworks/README.md` documenting provenance, the license (MIT on lorint's repo), and the exact steps used to regenerate the files.
+- ✅ **Task 1.4**: Hand-document the sales-focused "canonical join paths" the SQL agent should prefer — e.g. `sales.salesorderheader` → `sales.salesorderdetail` → `production.product` → `production.productsubcategory` → `production.productcategory`, plus the `sales.customer` → `person.person` / `sales.store` path and `sales.salesterritory`. Save as `docs/canonical-joins.md` (used later by Phase 4).
 
 ---
 
