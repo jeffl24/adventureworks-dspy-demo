@@ -14,7 +14,7 @@ from src.app_config.environment import (
 from src.agents.agent_base.agent import DSPyAgentBase, AgentPrediction
 from .config import get_sql_agent_config
 from .database_tools import DatabaseManager, SQLTools
-from .signatures import get_signatures_for_use_case, TagIdentificationSignature
+from .signatures import get_signatures_for_use_case
 from .schema_utils import DatabaseSchemaInfo, TableInfo
 
 logger = logging.getLogger(__name__)
@@ -68,12 +68,6 @@ class SQLAgent(DSPyAgentBase):
         self.db_manager = DatabaseManager(self.config_loader)
         self.sql_tools = SQLTools(self.db_manager, self.config_loader)
 
-        # NOTE: Phase 5 will rewrite this agent for the AdventureWorks
-        # schema. The tag-lookup workflow (self.tag_lookup_tools, tag
-        # identification/lookup stages in _execute_sql_workflow) is dead
-        # code until then — it was tied to the water-treatment telemetry
-        # `tags` / `tags_telemetry_*` tables which no longer exist.
-
         # Initialize DSPy language model
         self._lm = dspy.LM(
             model=SQL_AGENT_LLM_MODEL_ID,
@@ -88,15 +82,7 @@ class SQLAgent(DSPyAgentBase):
 
         # Initialize workflow stages
         self.schema_analyzer = dspy.ChainOfThought(schema_sig)
-
-        # Two-step workflow: FORCED tag identification and lookup before query generation
-        # Step 1: Identify tags in the user's question
-        self.tag_identifier = dspy.ChainOfThought(TagIdentificationSignature)
-
-        # Step 2: Generate SQL query with pre-fetched tag metadata (NO tools, NO ReAct)
-        # This ensures the LLM cannot skip tag lookup - it's already done for them
         self.query_generator = dspy.ChainOfThought(query_sig)
-
         self.query_fixer = dspy.ChainOfThought(SQLQueryFixSignature)
         self.result_analyzer = dspy.ChainOfThought(analysis_sig)
 
@@ -126,7 +112,7 @@ class SQLAgent(DSPyAgentBase):
                         summary="Database schema discovery failed",
                     )
 
-                # Stage 2-4: Tag identification, query generation, execution, and analysis
+                # Stage 2-4: Query generation, execution with retry, and analysis
                 return await self._execute_sql_workflow(context, schema_info)
 
         except Exception as e:
@@ -143,90 +129,13 @@ class SQLAgent(DSPyAgentBase):
 
         This method contains all LLM operations and should be called within a dspy.context() block.
         """
-        # Stage 2: Forced Two-Step Tag Lookup and Query Generation
-        logger.info("Stage 2A: Identifying tags in user question")
-
-        # STEP 1: Identify tags mentioned in the question
-        tag_identification = await self.tag_identifier.acall(
-            question=context.current_question
-        )
-
-        logger.info(f"Tag identification result: {tag_identification.reasoning}")
-        logger.info(f"  - Tag names: {tag_identification.identified_tag_names}")
-        logger.info(f"  - Tag paths: {tag_identification.identified_tag_paths}")
-        logger.info(f"  - Tag IDs: {tag_identification.identified_tag_ids}")
-        logger.info(f"  - Needs schema query: {tag_identification.needs_schema_query}")
-
-        # STEP 2: Look up each identified tag using the appropriate tool
-        logger.info("Stage 2B: Looking up tag metadata (FORCED)")
-        tag_metadata_list = []
-
-        # Look up by human-readable names
-        if tag_identification.identified_tag_names.strip():
-            tag_names = [name.strip() for name in tag_identification.identified_tag_names.split(',') if name.strip()]
-            for tag_name in tag_names:
-                logger.info(f"Looking up tag by human name: {tag_name}")
-                try:
-                    # Use async method directly since we're in an async context
-                    metadata_json = await self.tag_lookup_tools.lookup_tag_by_human_name(tag_name)
-                    metadata = json.loads(metadata_json)
-                    if metadata.get("success"):
-                        tag_metadata_list.append(metadata)
-                        logger.info(f"  ✓ Found: tag_id={metadata.get('tag_id')}, table={metadata.get('telemetry_table_mapping')}")
-                    else:
-                        logger.warning(f"  ✗ Not found: {metadata.get('error')}")
-                except Exception as e:
-                    logger.error(f"Error looking up tag '{tag_name}': {e}")
-
-        # Look up by tag paths
-        if tag_identification.identified_tag_paths.strip():
-            tag_paths = [path.strip() for path in tag_identification.identified_tag_paths.split(',') if path.strip()]
-            for tag_path in tag_paths:
-                logger.info(f"Looking up tag by path: {tag_path}")
-                try:
-                    # Use async method directly since we're in an async context
-                    metadata_json = await self.tag_lookup_tools.lookup_tag_by_tag_path(tag_path)
-                    metadata = json.loads(metadata_json)
-                    if metadata.get("success"):
-                        tag_metadata_list.append(metadata)
-                        logger.info(f"  ✓ Found: tag_id={metadata.get('tag_id')}, table={metadata.get('telemetry_table_mapping')}")
-                    else:
-                        logger.warning(f"  ✗ Not found: {metadata.get('error')}")
-                except Exception as e:
-                    logger.error(f"Error looking up tag path '{tag_path}': {e}")
-
-        # Look up by tag IDs
-        if tag_identification.identified_tag_ids.strip():
-            tag_ids = [tid.strip() for tid in tag_identification.identified_tag_ids.split(',') if tid.strip()]
-            for tag_id_str in tag_ids:
-                try:
-                    tag_id = int(tag_id_str)
-                    logger.info(f"Looking up tag by ID: {tag_id}")
-                    # Use async method directly since we're in an async context
-                    metadata_json = await self.tag_lookup_tools.lookup_tag_by_id(tag_id)
-                    metadata = json.loads(metadata_json)
-                    if metadata.get("success"):
-                        tag_metadata_list.append(metadata)
-                        logger.info(f"  ✓ Found: tag_id={metadata.get('tag_id')}, table={metadata.get('telemetry_table_mapping')}")
-                    else:
-                        logger.warning(f"  ✗ Not found: {metadata.get('error')}")
-                except ValueError:
-                    logger.error(f"Invalid tag ID format: {tag_id_str}")
-                except Exception as e:
-                    logger.error(f"Error looking up tag ID '{tag_id_str}': {e}")
-
-        # Convert tag metadata to JSON string for the query generator
-        tag_metadata_json = json.dumps(tag_metadata_list, indent=2)
-        logger.info(f"Collected metadata for {len(tag_metadata_list)} tags")
-
-        # STEP 3: Generate SQL query with pre-fetched tag metadata
-        logger.info("Stage 2C: Generating SQL query with pre-fetched tag metadata (NO tools, NO JOINs possible)")
+        # Stage 2: Query generation
+        logger.info("Stage 2: Generating SQL query")
 
         query_result = await self.query_generator.acall(
             current_date=get_agent_datetime(),
             question=context.current_question,
             retrieved_facts=getattr(context, "retrieved_facts", ""),
-            tag_metadata=tag_metadata_json,
             schema_info=schema_info,
         )
 
@@ -234,22 +143,6 @@ class SQLAgent(DSPyAgentBase):
         original_query = query_result.sql_query.strip() if hasattr(query_result, 'sql_query') else ""
         generation_reasoning = query_result.reasoning if hasattr(query_result, 'reasoning') else ""
         generation_explanation = query_result.explanation if hasattr(query_result, 'explanation') else ""
-
-        # VALIDATION: Check if the query contains forbidden JOINs (safety check)
-        if self._contains_forbidden_join(original_query):
-            logger.error(f"🚫 VALIDATION FAILED: Query contains forbidden JOIN operation!")
-            logger.error(f"Generated query: {original_query}")
-            return AgentPrediction(
-                success=False,
-                error="Query validation failed: JOIN operations between tags and tags_telemetry_* tables are prohibited. The system uses a two-step workflow where tag metadata is pre-fetched.",
-                agent_answer="I attempted to generate a query with a JOIN operation between the tags table and telemetry tables, which violates the system's architectural design. The tag metadata has already been provided separately. Please report this as a bug - the forced workflow should prevent this.",
-                sql_query=original_query,
-                summary="Query validation failed: prohibited JOIN detected",
-                reasoning=generation_reasoning,
-                explanation=generation_explanation,
-            )
-        else:
-            logger.info("✓ Query validation passed: No forbidden JOINs detected")
 
         if not original_query:
             return AgentPrediction(
@@ -265,7 +158,7 @@ class SQLAgent(DSPyAgentBase):
         # Stage 3: Query Execution with Retry Logic
         logger.info("Stage 3: Executing SQL query with retry logic")
 
-        max_attempts = 1  # Single attempt for local development
+        max_attempts = 3
         current_query = original_query
         execution_data = None
         attempt_details = []
@@ -602,43 +495,3 @@ class SQLAgent(DSPyAgentBase):
 
         logger.info(f"Parsed {len(table_info)} tables from relevant_tables description")
         return table_info
-
-    def _contains_forbidden_join(self, query: str) -> bool:
-        """Check if query contains forbidden JOIN operations between tags and telemetry tables.
-
-        This is a safety validation to detect if the LLM generates a JOIN query despite
-        the forced two-step workflow that pre-fetches tag metadata.
-
-        Args:
-            query: The SQL query to validate
-
-        Returns:
-            True if the query contains a forbidden JOIN between tags and tags_telemetry_* tables
-        """
-        if not query:
-            return False
-
-        query_lower = query.lower()
-
-        # Check if query contains JOIN keyword
-        if "join" not in query_lower:
-            return False
-
-        # Check if both tags and telemetry tables are referenced
-        has_tags_table = "from tags" in query_lower or "join tags" in query_lower
-
-        # Check for any telemetry table reference
-        telemetry_types = ["floats", "doubles", "ints", "big_ints", "booleans", "strings", "datetimes", "bytestrings"]
-        has_telemetry_table = any(
-            f"tags_telemetry_{type_}" in query_lower
-            for type_ in telemetry_types
-        )
-
-        # If both are present with a JOIN, it's forbidden
-        if has_tags_table and has_telemetry_table:
-            logger.warning(
-                f"Forbidden JOIN detected: Query references both 'tags' table and telemetry tables with JOIN"
-            )
-            return True
-
-        return False

@@ -89,7 +89,7 @@
   - Remove `tag_metadata` input field from the SQL query signature
   - Remove the "🚫 NO JOINs" language from the query signature docstring/prompt
   - Add guidance to prefer the canonical join paths provided in `schemaContext`
-- ⬜ **Task 5.2**: `api/src/agents/sql_agent/sql_agent.py`:
+- ✅ **Task 5.2**: `api/src/agents/sql_agent/sql_agent.py`:
   - Remove `from .tag_lookup_tools import ...`
   - Remove stages 2A/2B/2C (tag identification → tag metadata lookup)
   - Remove `_contains_forbidden_join()` and its retry-loop caller
