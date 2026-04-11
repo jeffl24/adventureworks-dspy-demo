@@ -141,9 +141,9 @@
 
 ## Phase 8 — Alembic migrations
 
-- ⬜ **Task 8.1**: Delete `api/migrations/versions/*report_job*.py`.
-- ⬜ **Task 8.2**: Update `api/migrations/env.py` if it imports report models.
-- ⬜ **Task 8.3**: Run `alembic upgrade head` locally against a throwaway postgres and confirm it succeeds end-to-end. Fix any broken revisions.
+- ✅ **Task 8.1**: No-op — `api/migrations/versions/` contains no `*report_job*.py` files (already removed before this repo was forked). Verified via grep for `report_job|report_configuration|reports` across the entire migrations/ tree: no matches.
+- ✅ **Task 8.2**: No-op — `api/migrations/env.py` only imports `src.db.models`, `src.db.knowledge_models`, `src.db.user_session.model`, and `src.db.user_session.chat_history_model`. None of those modules contain report models. `src/db/` has no `Report*` SQLModel classes.
+- ✅ **Task 8.3**: Ran `alembic upgrade head` against a throwaway `pgvector/pgvector:pg16` container (port 55433). First attempt failed with `KeyError: '321630e1f8a3'` — `add_chat_history_table.py` was chained off a deleted revision (the removed report_job migration). **Fix**: re-chained `add_chat_history_table` to `daa6fb715da9` (fact system tables) — that was the tip of the valid chain. Added a note in the docstring explaining the re-chain. Second attempt succeeded end-to-end; final revision chain: `9544570c6708 → 4cda7db78ca5 → a6cabaf992fc → 75662c2f891d → 757045ea9d13 → daa6fb715da9 → add_chat_history_table → b7f3a2c91e45 (head)`. 10 tables created: `alembic_version`, `role`, `user`, `tokenusage`, `usersession`, `atomicfact`, `factlearningqueue`, `chathistory`, `knowledgedocument`, `knowledgechunk`. Container torn down after verification.
 
 ---
 

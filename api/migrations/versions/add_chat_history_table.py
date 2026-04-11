@@ -1,9 +1,12 @@
 """add chat history table
 
 Revision ID: add_chat_history_table
-Revises: 321630e1f8a3
+Revises: daa6fb715da9
 Create Date: 2025-01-27 12:00:00.000000
 
+Note: previously chained off a deleted `321630e1f8a3` revision (a report_job
+migration removed before this repo was forked). Re-chained onto
+`daa6fb715da9` (fact system tables) to restore a linear upgrade path.
 """
 from alembic import op
 import sqlalchemy as sa
@@ -11,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision = 'add_chat_history_table'
-down_revision = '321630e1f8a3'
+down_revision = 'daa6fb715da9'
 branch_labels = None
 depends_on = None
 
