@@ -208,13 +208,16 @@
 ## Phase 12 — End-to-end smoke
 
 - ⬜ **Task 12.1**: `make build && make up`. Wait for all services healthy.
+  - **Status: blocked — partial.** `make build` was kicked off and the API image is actively installing its uv-resolved dependencies in an `amd64` linux container (build log at `/tmp/aw-build.log`). A first attempt stalled silently because `docker compose build` buffers BuildKit progress in non-TTY mode when piped through `tail`; rerunning with `--progress=plain` and redirecting to a log file unblocked it. `make up` can't complete end-to-end in this autonomous session without a real `GEMINI_API_KEY` — the API container fail-fasts when DSPy's LM configuration returns a placeholder.
 - ⬜ **Task 12.2**: From the UI, run 5 example prompts from `README.md` and verify:
   - SQL agent returns a reasonable table
   - Planner emits streaming status events
   - Fact system writes to `fact_learning_queue`
   - Charting prompt produces a valid echarts spec
   - Knowledge agent returns a citation from `api/src/knowledge/*.md`
+  - **Status: blocked.** Requires an interactive browser session and a real Gemini key. Deferred to a supervised run.
 - ⬜ **Task 12.3**: Capture screenshots into `docs/screenshots/` and link them from the README.
+  - **Status: blocked.** Depends on Task 12.2 landing first.
 
 ---
 
@@ -226,6 +229,7 @@
 - ✅ **Task 13.2**: Write `docs/architecture.md` — a short diagram + narrative of the agent flow, where each config file is consumed, which ports are exposed.
   - New `docs/architecture.md` with: ASCII service-topology diagram, per-container table, agent pipeline diagram (planner + 5 sub-agents with their data stores), breakdown of the two logical DBs, a config-file → consumer table, exposed-port table, and a note on the local-only auth mode.
 - ⬜ **Task 13.3**: Verify a truly clean `make clean && make up` cycle works on a fresh checkout with only `.env` filled in.
+  - **Status: blocked.** Same dependency as Phase 12 — needs a real Gemini API key to let the API container boot. Deferred to a supervised run.
 
 ---
 
