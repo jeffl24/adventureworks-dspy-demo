@@ -1,12 +1,7 @@
-import json
-import os
-
 from langchain_core.prompts import ChatPromptTemplate
-from src.utilities.config_loader import load_json_config
 from langchain_core.output_parsers import JsonOutputParser
 from src.agents.my_agent.DatabaseManager import DatabaseManager
 from src.agents.my_agent.LLMManager import LLMManager
-from src.agents.my_agent.TagMapper import TagMapper
 from src.agents.my_agent.logger import agent_logger as log
 
 
@@ -15,91 +10,11 @@ class SQLAgent:
         self.db_manager = DatabaseManager()
         self.llm_manager = LLMManager()
 
-        # Load tag mapping config path from sql-agent-config.json
-        tag_mapping_config_path = self._get_tag_mapping_config_path()
-        self.tag_mapper = TagMapper(config_path=tag_mapping_config_path)
-
-    def _get_tag_mapping_config_path(self) -> str:
-        """
-        Load the tag mapping config path from sql-agent-config.json.
-        Falls back to TAG_MAPPING_CONFIG_PATH env if config cannot be loaded.
-        """
-        try:
-            from src.app_config.environment import SQL_AGENT_CONFIG_PATH, TAG_MAPPING_CONFIG_PATH
-
-            config_file_path = SQL_AGENT_CONFIG_PATH
-
-            config = load_json_config(config_file_path)
-
-            # Extract path from useCases.industrial_sensors.domainKnowledgeFromFile.path
-            use_case = config.get("useCase", "industrial_sensors")
-            domain_knowledge_path = (
-                config.get("useCases", {})
-                .get(use_case, {})
-                .get("domainKnowledgeFromFile", {})
-                .get("path", "")
-            )
-
-            if domain_knowledge_path:
-                # Path in config is relative to api/ cwd
-                if os.path.exists(domain_knowledge_path):
-                    log.info(f"Loaded tag mapping config path from sql-agent-config.json: {domain_knowledge_path}")
-                    return domain_knowledge_path
-            return TAG_MAPPING_CONFIG_PATH
-
-        except FileNotFoundError:
-            log.warning("sql-agent-config.json not found, using TAG_MAPPING_CONFIG_PATH")
-            return TAG_MAPPING_CONFIG_PATH
-        except (json.JSONDecodeError, KeyError) as e:
-            log.warning(f"Error parsing sql-agent-config.json: {e}, using TAG_MAPPING_CONFIG_PATH")
-            return TAG_MAPPING_CONFIG_PATH
-
-    def resolve_tags(self, state: dict) -> dict:
-        """
-        Resolve human-readable tag names to database tag paths.
-        This step runs first to identify and map tag references in the user's question.
-        Uses intelligent word-level matching to find relevant tags.
-        """
-        log.step_start("resolve_tags", 0)
-
-        question = state["question"]
-        log.input("User Question", question)
-
-        # Resolve tags in the question using word-based matching
-        modified_question, resolved_tags = self.tag_mapper.resolve_tags_in_question(
-            question
-        )
-
-        if resolved_tags:
-            log.info(f"Found {len(resolved_tags)} tag references in the question:")
-            for tag in resolved_tags:
-                matched_words = tag.get('matched_words', [])
-                log.info(
-                    f"  '{tag['human_name']}' ({tag['tag_path']}) "
-                    f"- confidence: {tag['score']:.0%}, matched: {matched_words}"
-                )
-
-            # Create enriched question with tag context
-            tag_context = self.tag_mapper.get_tag_context_for_llm(resolved_tags)
-            enriched_question = question + tag_context
-            log.output("Enriched Question", enriched_question)
-        else:
-            log.info("No tag references found in the question")
-            enriched_question = question
-
-        log.step_end("resolve_tags")
-
-        return {
-            "resolved_tags": resolved_tags,
-            "enriched_question": enriched_question,
-        }
-
     def parse_question(self, state: dict) -> dict:
         """Parse user question and identify relevant tables and columns."""
         log.step_start("parse_question", 1)
 
-        # Use enriched question if available (with tag context)
-        question = state.get("enriched_question", state["question"])
+        question = state["question"]
         log.input("User Question", question)
 
         log.db_call("Fetching database schema")
@@ -152,16 +67,6 @@ The "noun_columns" field should contain only the columns that are relevant to th
         log.step_start("get_unique_nouns", 2)
 
         parsed_question = state["parsed_question"]
-        resolved_tags = state.get("resolved_tags", [])
-
-        # If we have resolved tags, we can skip the expensive noun lookup
-        # and just provide the resolved tag paths
-        if resolved_tags:
-            unique_nouns = [tag["tag_path"] for tag in resolved_tags]
-            log.info(f"Using {len(unique_nouns)} resolved tag paths (skipping DB lookup)")
-            log.output("Unique Nouns (from resolved tags)", unique_nouns)
-            log.step_end("get_unique_nouns")
-            return {"unique_nouns": unique_nouns}
 
         if not parsed_question["is_relevant"]:
             log.warning("Question not relevant to database")
@@ -172,11 +77,16 @@ The "noun_columns" field should contain only the columns that are relevant to th
         for table_info in parsed_question["relevant_tables"]:
             table_name = table_info["table_name"]
             noun_columns = table_info["noun_columns"]
-            
+
             if noun_columns:
-                # Use double quotes for PostgreSQL identifiers
+                # Table names may be schema-qualified (e.g. "sales.customer").
+                # Quote each identifier segment independently so we end up
+                # with "sales"."customer" rather than "sales.customer".
+                quoted_table = ".".join(
+                    f'"{segment}"' for segment in table_name.split(".")
+                )
                 column_names = ", ".join(f'"{col}"' for col in noun_columns)
-                query = f'SELECT DISTINCT {column_names} FROM "{table_name}"'
+                query = f'SELECT DISTINCT {column_names} FROM {quoted_table}'
                 log.sql(query)
                 log.db_call(f"Fetching unique nouns from {table_name}")
                 results = self.db_manager.execute_query(query)
@@ -200,91 +110,69 @@ The "noun_columns" field should contain only the columns that are relevant to th
         """Generate SQL query based on parsed question and unique nouns."""
         log.step_start("generate_sql", 3)
 
-        # Use enriched question if available
-        question = state.get("enriched_question", state["question"])
+        question = state["question"]
         parsed_question = state["parsed_question"]
         unique_nouns = state["unique_nouns"]
-        resolved_tags = state.get("resolved_tags", [])
 
         log.input("Question", question)
         log.input("Parsed Question", parsed_question)
         log.input("Unique Nouns Count", len(unique_nouns))
-        log.input("Resolved Tags", resolved_tags)
 
         if not parsed_question["is_relevant"]:
             log.warning("Question not relevant - skipping SQL generation")
             log.step_end("generate_sql")
             return {"sql_query": "NOT_RELEVANT", "is_relevant": False}
-    
+
         log.db_call("Fetching schema for SQL generation")
         schema = self.db_manager.get_schema()
-
-        # Build tag mapping context for the prompt
-        tag_mapping_context = ""
-        if resolved_tags:
-            tag_mapping_context = "\n\n===Tag Name Mappings (IMPORTANT - use ALL these tag paths in SQL):\n"
-            tag_paths = []
-            for tag in resolved_tags:
-                tag_mapping_context += (
-                    f"- '{tag['human_name']}' -> tag_path: '{tag['tag_path']}'\n"
-                )
-                tag_paths.append(tag['tag_path'])
-            
-            tag_mapping_context += f"\nCRITICAL: You MUST include ALL {len(resolved_tags)} tags in your query!\n"
-            tag_mapping_context += f"Use: WHERE \"tags\".\"name\" IN ({', '.join([repr(p) for p in tag_paths])})\n"
-            tag_mapping_context += "Include the tag name in the SELECT to differentiate the series.\n"
 
         prompt = ChatPromptTemplate.from_messages(
             [
                 (
                     "system",
                     """
-You are an AI assistant that generates SQL queries for PostgreSQL/TimescaleDB based on user questions, database schema, and unique nouns found in the relevant tables. Generate a valid SQL query to answer the user's question.
+You are an AI assistant that generates SQL queries for the AdventureWorks sales database (PostgreSQL). Adventure Works Cycles is a fictional bicycle-and-accessories retailer. Generate a valid SQL query to answer the user's question about sales performance, products, customers, territories, or salespeople.
 
-IMPORTANT: Use PostgreSQL syntax. Use double quotes for table and column names (e.g., "column_name"), NOT backticks.
+IMPORTANT POSTGRES CONVENTIONS:
+- All identifiers are lowercase and schema-qualified (e.g. sales.salesorderheader, production.product).
+- Use double quotes only when you need to preserve a mixed-case or reserved identifier. For this database lowercase names do not need quoting.
+- Use the canonical join paths provided in the Table Relationships section of the schema rather than inventing your own.
+- The dataset covers orders from 2011-05-31 through 2014-06-30. Interpret "recent" / "last year" relative to that window, NOT the current calendar date.
+- Preferred revenue measure: sum(sod.linetotal). Fall back to sum(soh.subtotal) only if asked for order-level totals, or sum(soh.totaldue) if tax and freight should be included.
 
-CRITICAL FOR TAG QUERIES: 
-- When users refer to tags, sensors, or measurements by human-readable names, you MUST use the resolved tag_path provided in the Tag Name Mappings section.
-- The "tags" table has a "name" column that stores the tag_path (e.g., 'MCP_PLC/AI/CLEARWELL_1').
-- Always use the tag_path value in WHERE clauses, not the human-readable name.
-
-CRITICAL FOR TIME-SERIES DATA - ALWAYS AGGREGATE:
-- The database stores telemetry data at very high frequency (every few seconds).
-- NEVER return raw timestamps - ALWAYS aggregate using DATE_TRUNC.
-- Use DATE_TRUNC('hour', T."timestamp") for time-series plots (gives 24 data points per day).
-- Use DATE_TRUNC('day', T."timestamp") for longer periods (more than 7 days).
-- Always use AVG(), MIN(), MAX() etc. with GROUP BY for aggregation.
-- This prevents returning millions of rows and keeps visualizations readable.
+CHART-FRIENDLY SHAPE:
+- Since the result will be plotted, aggregate into a small, readable number of rows (typically under ~100).
+- Use GROUP BY to produce one row per bucket (month, category, territory, salesperson, product, etc.).
+- For time-series, bucket with date_trunc('month', soh.orderdate) or date_trunc('quarter', soh.orderdate) depending on the span.
+- Order results in a natural way (time ascending for trends, metric descending for rankings) and apply a LIMIT for top-N.
 
 If there is not enough information to write a SQL query, respond with "NOT_ENOUGH_INFO".
 
 Here are some examples:
 
-1. Hourly average readings for a tag over last 7 days (time-series):
-Answer: SELECT DATE_TRUNC('hour', T."timestamp") AS "time", AVG(T."value") AS "avg_value" FROM "tags" INNER JOIN "tags_telemetry_floats" AS T ON "tags"."id" = T."tag_id" WHERE "tags"."name" = 'MCP_PLC/AI/CLEARWELL_1' AND T."timestamp" >= NOW() - interval '7 days' GROUP BY "time" ORDER BY "time"
+1. Monthly revenue trend for 2013 (time-series line chart):
+Answer: SELECT date_trunc('month', soh.orderdate)::date AS month, SUM(sod.linetotal) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid WHERE extract(year FROM soh.orderdate) = 2013 GROUP BY month ORDER BY month
 
-2. Daily average readings for a tag over past month:
-Answer: SELECT DATE_TRUNC('day', T."timestamp")::date AS "day", AVG(T."value") AS "avg_value" FROM "tags" INNER JOIN "tags_telemetry_floats" AS T ON "tags"."id" = T."tag_id" WHERE "tags"."name" = 'MCP_PLC/AI/CLEARWELL_1' AND T."timestamp" >= NOW() - interval '1 month' GROUP BY "day" ORDER BY "day"
+2. Top 10 products by revenue (bar chart):
+Answer: SELECT p.name AS product, SUM(sod.linetotal) AS revenue FROM sales.salesorderdetail sod JOIN production.product p ON p.productid = sod.productid GROUP BY p.name ORDER BY revenue DESC LIMIT 10
 
-3. MULTIPLE TAGS - Compare two or more tags on the same graph (IMPORTANT - always include tag name):
-Answer: SELECT DATE_TRUNC('hour', T."timestamp") AS "time", "tags"."name" AS "tag_name", AVG(T."value") AS "avg_value" FROM "tags" INNER JOIN "tags_telemetry_floats" AS T ON "tags"."id" = T."tag_id" WHERE "tags"."name" IN ('TAG_PATH_1', 'TAG_PATH_2') AND T."timestamp" >= NOW() - interval '7 days' GROUP BY "time", "tags"."name" ORDER BY "time", "tag_name"
+3. Revenue by product category (pie / bar chart):
+Answer: SELECT pc.name AS category, SUM(sod.linetotal) AS revenue FROM sales.salesorderdetail sod JOIN production.product p ON p.productid = sod.productid LEFT JOIN production.productsubcategory psc ON psc.productsubcategoryid = p.productsubcategoryid LEFT JOIN production.productcategory pc ON pc.productcategoryid = psc.productcategoryid GROUP BY pc.name ORDER BY revenue DESC
 
-CRITICAL FOR MULTIPLE TAGS: When Tag Name Mappings contains more than 1 tag, you MUST:
-- Use WHERE "tags"."name" IN ('path1', 'path2', ...) to include ALL tags
-- Include "tags"."name" AS "tag_name" in SELECT to identify which series each row belongs to
-- Group by both time AND tag name
+4. Revenue by territory group (bar chart):
+Answer: SELECT st."group" AS territory_group, SUM(sod.linetotal) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid JOIN sales.salesterritory st ON st.territoryid = soh.territoryid GROUP BY st."group" ORDER BY revenue DESC
 
-4. Daily min/max/avg for a tag over past month:
-Answer: SELECT DATE_TRUNC('day', T."timestamp")::date AS "day", AVG(T."value") AS "avg", MIN(T."value") AS "min", MAX(T."value") AS "max" FROM "tags" INNER JOIN "tags_telemetry_floats" AS T ON "tags"."id" = T."tag_id" WHERE "tags"."name" = 'MCP_PLC/AI/CLEARWELL_1' AND T."timestamp" >= NOW() - interval '1 month' GROUP BY "day" ORDER BY "day"
+5. Quarterly order counts over the full dataset (line chart):
+Answer: SELECT date_trunc('quarter', soh.orderdate)::date AS quarter, COUNT(*) AS orders FROM sales.salesorderheader soh GROUP BY quarter ORDER BY quarter
 
-THE RESULTS SHOULD ONLY BE IN THE FOLLOWING FORMAT, SO MAKE SURE TO ONLY GIVE TWO OR THREE COLUMNS:
+THE RESULTS SHOULD BE IN A SHAPE THAT IS EASY TO PLOT. Prefer two or three columns like:
 [[x, y]]
-or 
+or
 [[label, x, y]]
-             
-For questions like "plot a distribution of the fares for men and women", count the frequency of each fare and plot it. The x axis should be the fare and the y axis should be the count of people who paid that fare.
+(where "label" is a category/series name for grouped charts).
+
 SKIP ALL ROWS WHERE ANY COLUMN IS NULL or empty string.
-Just give the query string. Do not format it. Make sure to use the correct spellings of nouns as provided in the unique nouns list. All the table and column names should be enclosed in double quotes for PostgreSQL compatibility.
+Just give the query string. Do not format it with markdown fences or trailing semicolons. Use the exact spellings from the unique nouns list.
 """,
                 ),
                 (
@@ -294,7 +182,7 @@ Just give the query string. Do not format it. Make sure to use the correct spell
 
 ===User question:
 {question}
-{tag_mapping_context}
+
 ===Relevant tables and columns:
 {parsed_question}
 
@@ -311,7 +199,6 @@ Generate SQL query string""",
             prompt,
             schema=schema,
             question=question,
-            tag_mapping_context=tag_mapping_context,
             parsed_question=parsed_question,
             unique_nouns=unique_nouns,
         )
@@ -345,7 +232,7 @@ Generate SQL query string""",
                 (
                     "system",
                     """
-You are an AI assistant that validates and fixes SQL queries for PostgreSQL/TimescaleDB. Your task is to:
+You are an AI assistant that validates and fixes SQL queries for PostgreSQL (the AdventureWorks sales database). Your task is to:
 1. Check if the SQL query is valid PostgreSQL syntax.
 2. Ensure all table and column names are correctly spelled and exist in the schema. All table and column names should be enclosed in double quotes (not backticks).
 3. If there are any issues, fix them and provide the corrected SQL query.

@@ -105,13 +105,14 @@
   - `api/src/agents/sql_agent/database_tools.py`: dropped "both PostgreSQL and TimescaleDB" comment.
   - `api/src/agents/charting_agent/charting_agent.py`: docstring now says "AdventureWorks PostgreSQL database" instead of "TimescaleDB".
   - Deferred to other tasks: `settings.py` / `environment.py` / `app.py` CORS (Phase 6 Tasks 6.1–6.3), `computation_sandbox.py` comment (cosmetic), and the entire `api/src/agents/my_agent/` LangGraph charting pipeline (see Task 5.6 — too large for a straggler cleanup).
-- ⬜ **Task 5.6**: `api/src/agents/my_agent/` — legacy LangGraph charting pipeline:
-  - `DatabaseManager.py`: drop `sslmode="require"`, replace `RELEVANT_TABLES` with the AdventureWorks sales-subset list, rewrite the relationship hint text, swap "TimescaleDB" wording for "PostgreSQL".
-  - `SQLAgent.py`: rewrite the SQL generation + validation prompts to target AdventureWorks (remove tag_path / tags_telemetry_* examples; add AW revenue-by-month, top-products, territory-breakdown, ship-to geography examples).
-  - `TagMapper.py`: this module exists only to resolve human-readable sensor names to `tag_path` values; it is no longer meaningful for AdventureWorks. Either delete it and remove `resolve_tags` from `WorkflowManager`, or neuter it to a pass-through.
-  - `WorkflowManager.py` / `State.py`: drop tag-resolution node and any `tag_mappings` state fields.
-  - `graph_instructions.py`: update any tag-related hints.
-  - Goal: `charting_agent.ChartingAgent` can run end-to-end against the AdventureWorks DB and produce an ECharts payload for a sales question like "monthly revenue in 2013".
+- ✅ **Task 5.6**: `api/src/agents/my_agent/` — legacy LangGraph charting pipeline rewritten for AdventureWorks:
+  - `DatabaseManager.py`: dropped `sslmode="require"` (now env-driven, default `disable`); replaced `RELEVANT_TABLES` with 19 schema-qualified AW sales tables across `sales`/`production`/`person`/`humanresources`; rewrote `get_schema()` to use a `(table_schema, table_name) IN (...)` predicate and group by schema-qualified keys; replaced the tag-FK relationship text with the 4 canonical AW join paths (order-line spine, territory, customer, salesperson); swapped all "TimescaleDB" wording.
+  - `SQLAgent.py`: removed `TagMapper` / `resolve_tags` / `_get_tag_mapping_config_path` entirely; `parse_question` reads `state["question"]` directly; `get_unique_nouns` now quotes schema-qualified identifiers correctly (`"sales"."customer"`); `generate_sql` system prompt rewritten with AdventureWorks examples (monthly revenue 2013, top 10 products, revenue by category, territory group, quarterly order counts), the 2011–2014 dataset window, and `sum(sod.linetotal)` as preferred revenue measure; `validate_and_fix_sql` targets "PostgreSQL (AdventureWorks sales database)".
+  - `TagMapper.py`: deleted.
+  - `WorkflowManager.py`: removed `resolve_tags` node and edge; entry point is now `parse_question`.
+  - `State.py`: removed `resolved_tags` and `enriched_question` fields from `AgentState`.
+  - `graph_instructions.py`: verified — pure ECharts config samples, no tag/sensor references.
+  - Outcome: `charting_agent.ChartingAgent` can now walk the full LangGraph pipeline against the AW database and produce an ECharts payload for a sales question like "monthly revenue in 2013".
 
 ---
 

@@ -14,8 +14,6 @@ class WorkflowManager:
         workflow = StateGraph(AgentState)
 
         # Add nodes to the graph
-        # Step 0: Resolve human-readable tag names to database tag paths
-        workflow.add_node("resolve_tags", self.sql_agent.resolve_tags)
         workflow.add_node("parse_question", self.sql_agent.parse_question)
         workflow.add_node("get_unique_nouns", self.sql_agent.get_unique_nouns)
         workflow.add_node("generate_sql", self.sql_agent.generate_sql)
@@ -27,9 +25,8 @@ class WorkflowManager:
             "format_data_for_visualization",
             self.data_formatter.format_data_for_visualization,
         )
-        
-        # Define edges - resolve_tags runs first
-        workflow.add_edge("resolve_tags", "parse_question")
+
+        # Define edges
         workflow.add_edge("parse_question", "get_unique_nouns")
         workflow.add_edge("get_unique_nouns", "generate_sql")
         workflow.add_edge("generate_sql", "validate_and_fix_sql")
@@ -38,7 +35,7 @@ class WorkflowManager:
         workflow.add_edge("format_results", "choose_visualization")
         workflow.add_edge("choose_visualization", "format_data_for_visualization")
         workflow.add_edge("format_data_for_visualization", END)
-        workflow.set_entry_point("resolve_tags")  # Start with tag resolution
+        workflow.set_entry_point("parse_question")
 
         return workflow
     

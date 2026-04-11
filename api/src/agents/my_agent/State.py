@@ -9,10 +9,6 @@ class AgentState(TypedDict, total=False):
     # Input
     question: str
 
-    # Tag Resolution
-    resolved_tags: List[Dict[str, Any]]  # List of {original, tag_path, human_name, score}
-    enriched_question: str  # Question with tag context for LLM
-
     # Intermediate states
     parsed_question: Dict[str, Any]
     unique_nouns: List[str]

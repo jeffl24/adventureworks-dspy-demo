@@ -14,22 +14,37 @@ class DatabaseManager:
     _connection_pool: Optional[pool.ThreadedConnectionPool] = None
     _schema_cache: Optional[str] = None
     _schema_cache_initialized: bool = False
-    
-    # Only fetch schema for these specific tables (tags and telemetry tables)
-    RELEVANT_TABLES = [
-        'tags',
-        'tags_telemetry_big_ints',
-        'tags_telemetry_booleans',
-        'tags_telemetry_bytestrings',
-        'tags_telemetry_datetimes',
-        'tags_telemetry_big_doubles',
-        'tags_telemetry_floats',
-        'tags_telemetry_ints',
-        'tags_telemetry_strings',
+
+    # Only fetch schema for this sales-focused AdventureWorks subset.
+    # Each entry is (schema_name, table_name).
+    RELEVANT_TABLES: list[Tuple[str, str]] = [
+        # Sales fact + order lines
+        ("sales", "salesorderheader"),
+        ("sales", "salesorderdetail"),
+        # Sales attribution
+        ("sales", "salesterritory"),
+        ("sales", "customer"),
+        ("sales", "store"),
+        ("sales", "salesperson"),
+        ("sales", "salesorderheadersalesreason"),
+        ("sales", "salesreason"),
+        ("sales", "specialoffer"),
+        ("sales", "specialofferproduct"),
+        # Product hierarchy
+        ("production", "product"),
+        ("production", "productsubcategory"),
+        ("production", "productcategory"),
+        ("production", "productmodel"),
+        # Customer / person
+        ("person", "person"),
+        ("person", "address"),
+        ("person", "stateprovince"),
+        ("person", "countryregion"),
+        ("humanresources", "employee"),
     ]
 
     def __init__(self):
-        # TimescaleDB connection parameters (from SQL_AGENT_DB_* env vars in .env)
+        # PostgreSQL connection parameters (from SQL_AGENT_DB_* env vars in .env)
         self.host = os.getenv("SQL_AGENT_DB_HOST")
         self.port = os.getenv("SQL_AGENT_DB_PORT")
         self.database = os.getenv("SQL_AGENT_DB_NAME")
@@ -79,7 +94,9 @@ class DatabaseManager:
                 database=self.database,
                 user=self.username,
                 password=self.password,
-                sslmode="require",
+                # Local Docker postgres does not require SSL. If a
+                # deployment needs TLS, set sslmode via PGSSLMODE.
+                sslmode=os.getenv("SQL_AGENT_DB_SSLMODE", "disable"),
                 # Keepalive settings to prevent stale connections
                 keepalives=1,
                 keepalives_idle=30,  # Send keepalive after 30 seconds of idle
@@ -153,7 +170,7 @@ class DatabaseManager:
 
     def get_schema(self, max_retries: int = 2) -> str:
         """
-        Retrieve the database schema from TimescaleDB.
+        Retrieve the AdventureWorks sales-subset schema from PostgreSQL.
         Uses caching to avoid repeated fetches.
         """
         # Return cached schema if available
@@ -162,7 +179,7 @@ class DatabaseManager:
             return DatabaseManager._schema_cache
 
         last_error = None
-        
+
         for attempt in range(max_retries):
             conn = None
             try:
@@ -170,54 +187,88 @@ class DatabaseManager:
                 conn = self._get_connection()
                 cursor = conn.cursor()
 
-                # Build the table list for the query
-                table_list = ", ".join([f"'{t}'" for t in self.RELEVANT_TABLES])
+                # Build a (schema, table) IN-list over the AdventureWorks
+                # sales subset.
+                schema_table_pairs = ", ".join(
+                    [
+                        f"('{schema_name}', '{table_name}')"
+                        for schema_name, table_name in self.RELEVANT_TABLES
+                    ]
+                )
 
-                # Query only the relevant tables (tags and telemetry tables)
                 cursor.execute(
                     f"""
-                    SELECT 
+                    SELECT
+                        t.table_schema,
                         t.table_name,
                         c.column_name,
                         c.data_type,
                         c.is_nullable
                     FROM information_schema.tables t
-                    JOIN information_schema.columns c 
-                        ON t.table_name = c.table_name 
+                    JOIN information_schema.columns c
+                        ON t.table_name = c.table_name
                         AND t.table_schema = c.table_schema
-                    WHERE t.table_schema = 'public'
+                    WHERE (t.table_schema, t.table_name) IN ({schema_table_pairs})
                     AND t.table_type = 'BASE TABLE'
-                    AND t.table_name IN ({table_list})
-                    ORDER BY t.table_name, c.ordinal_position
+                    ORDER BY t.table_schema, t.table_name, c.ordinal_position
                     """
                 )
                 rows = cursor.fetchall()
 
-                # Group by table
-                tables_dict = {}
-                for table_name, col_name, data_type, is_nullable in rows:
-                    if table_name not in tables_dict:
-                        tables_dict[table_name] = []
+                # Group by schema-qualified table name
+                tables_dict: dict[str, list[str]] = {}
+                for table_schema, table_name, col_name, data_type, is_nullable in rows:
+                    key = f"{table_schema}.{table_name}"
+                    if key not in tables_dict:
+                        tables_dict[key] = []
                     nullable = "NULL" if is_nullable == "YES" else "NOT NULL"
-                    tables_dict[table_name].append(f"    {col_name} {data_type} {nullable}")
+                    tables_dict[key].append(f"    {col_name} {data_type} {nullable}")
 
                 # Build schema string
                 schema_info = []
                 for table_name, columns in tables_dict.items():
-                    table_schema = f"Table: {table_name}\nColumns:\n" + "\n".join(columns)
+                    table_schema = (
+                        f"Table: {table_name}\nColumns:\n" + "\n".join(columns)
+                    )
                     schema_info.append(table_schema)
 
-                # Add table relationships
+                # Add canonical join guidance for the LLM
                 relationships = """
-Table Relationships:
-- All tags_telemetry_* tables have a foreign key "tag_id" that references "tags"."id"
-- To query tag data: JOIN tags_telemetry_* tables with tags table ON tags.id = tags_telemetry_*.tag_id
-- The "tags" table has a "name" column that stores the tag path (e.g., 'MCP_PLC/AI/CLEARWELL_1')
-- The telemetry tables store time-series data with "timestamp" and "value" columns
+Canonical Join Paths (AdventureWorks sales subset):
+
+1. Order-line spine (central revenue fact):
+   sales.salesorderheader soh
+     JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid
+     JOIN production.product p ON p.productid = sod.productid
+     LEFT JOIN production.productsubcategory psc ON psc.productsubcategoryid = p.productsubcategoryid
+     LEFT JOIN production.productcategory pc ON pc.productcategoryid = psc.productcategoryid
+
+2. Territory / geography:
+   sales.salesorderheader soh
+     JOIN sales.salesterritory st ON st.territoryid = soh.territoryid
+
+3. Customer (exactly one of personid / storeid is set per row):
+   sales.salesorderheader soh
+     JOIN sales.customer c ON c.customerid = soh.customerid
+     LEFT JOIN person.person pe ON pe.businessentityid = c.personid
+     LEFT JOIN sales.store s ON s.businessentityid = c.storeid
+
+4. Salesperson (B2B reseller orders only — soh.salespersonid is NULL for online B2C):
+   sales.salesorderheader soh
+     JOIN sales.salesperson sp ON sp.businessentityid = soh.salespersonid
+     JOIN humanresources.employee e ON e.businessentityid = sp.businessentityid
+     JOIN person.person pe ON pe.businessentityid = e.businessentityid
+
+Notes:
+- Preferred revenue measure: sum(sod.linetotal)
+- Order date column: soh.orderdate (data covers 2011-05-31 .. 2014-06-30)
+- All identifiers are lowercase (e.g. sales.salesorderheader, not Sales.SalesOrderHeader)
 """
                 schema_info.append(relationships)
 
-                log.info(f"Schema loaded: {len(tables_dict)} tables, {len(rows)} columns total")
+                log.info(
+                    f"Schema loaded: {len(tables_dict)} tables, {len(rows)} columns total"
+                )
 
                 cursor.close()
                 self._return_connection(conn)
@@ -251,7 +302,7 @@ Table Relationships:
         raise Exception(f"Error fetching schema: {str(last_error)}")
 
     def execute_query(self, query: str, max_retries: int = 2) -> List[Any]:
-        """Execute SQL query on TimescaleDB and return results with retry logic."""
+        """Execute SQL query on PostgreSQL and return results with retry logic."""
         last_error = None
         
         for attempt in range(max_retries):
