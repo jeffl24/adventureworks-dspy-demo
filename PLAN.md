@@ -11,7 +11,7 @@
 ## Phase 0 — Project scaffolding
 
 - ✅ **Task 0.1**: Create `adventureworks-dspy-demo/` directory, `git init`, write `.gitignore`, `.env.example`, root `Makefile`, placeholder `README.md`, and this `PLAN.md`. Commit as the first commit.
-- ⬜ **Task 0.2**: Create the top-level directory skeleton: `api/`, `api/src/`, `api/migrations/`, `api/src/test/`, `ui/`, `local/`, `config/`, `data/`, `docker/postgres/`, `docs/`. Add a `.gitkeep` to any empty dir that must exist for later phases.
+- ✅ **Task 0.2**: Create the top-level directory skeleton: `api/`, `api/src/`, `api/migrations/`, `api/src/test/`, `ui/`, `local/`, `config/`, `data/`, `docker/postgres/`, `docs/`. Add a `.gitkeep` to any empty dir that must exist for later phases.
 
 ---
 
