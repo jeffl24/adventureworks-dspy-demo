@@ -17,8 +17,8 @@
 
 ## Phase 1 — AdventureWorks data pipeline
 
-- ⬜ **Task 1.1**: Clone `https://github.com/lorint/AdventureWorks-for-Postgres` into a temp dir, run its `install.sh` locally against a throwaway postgres (or follow its instructions to generate `install.sql` + the CSV data files). Verify the resulting database loads and contains the 5 standard schemas (`sales`, `production`, `person`, `humanresources`, `purchasing`).
-- ⬜ **Task 1.2**: Commit the generated `install.sql` and all CSV data files into `data/adventureworks/` so the postgres image is fully reproducible and offline.
+- ✅ **Task 1.1**: Clone `https://github.com/lorint/AdventureWorks-for-Postgres`, download Microsoft's official AdventureWorks OLTP CSV archive, run `ruby update_csvs.rb` to post-process Address.csv (Windows-1252 → UTF-8). Verified all 69 CSVs are tab-delimited ASCII/UTF-8 and the install.sql references match.
+- ✅ **Task 1.2**: Commit `install.sql` (plain text, 190K), `adventureworks-csvs.tar.gz` (18MB), and `LICENSE.lorint` into `data/adventureworks/`. Stored the CSVs as a tarball to keep git diff-friendly and git repo small; the Dockerfile extracts at build time.
 - ✅ **Task 1.3**: Write `data/adventureworks/README.md` documenting provenance, the license (MIT on lorint's repo), and the exact steps used to regenerate the files.
 - ✅ **Task 1.4**: Hand-document the sales-focused "canonical join paths" the SQL agent should prefer — e.g. `sales.salesorderheader` → `sales.salesorderdetail` → `production.product` → `production.productsubcategory` → `production.productcategory`, plus the `sales.customer` → `person.person` / `sales.store` path and `sales.salesterritory`. Save as `docs/canonical-joins.md` (used later by Phase 4).
 

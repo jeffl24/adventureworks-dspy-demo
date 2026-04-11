@@ -5,13 +5,15 @@ adapted for PostgreSQL. The files here are loaded into the `adventureworks`
 database by the postgres Docker image at first boot (see
 `docker/postgres/initdb/`).
 
-## Provenance
+## Files in this directory
 
-| File                  | Source                                                                                    |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| `install.sql`         | [lorint/AdventureWorks-for-Postgres](https://github.com/lorint/AdventureWorks-for-Postgres) — MIT License |
-| `update_csvs.rb`      | Same repo — converts Microsoft's CSVs into a Postgres-friendly format                     |
-| `*.csv`               | [Microsoft/sql-server-samples](https://github.com/Microsoft/sql-server-samples/releases/download/adventureworks/AdventureWorks-oltp-install-script.zip) — MIT License, post-processed by `update_csvs.rb` |
+| File                           | Size | Source                                                                                    |
+| ------------------------------ | ---- | ----------------------------------------------------------------------------------------- |
+| `install.sql`                  | 190K | [lorint/AdventureWorks-for-Postgres](https://github.com/lorint/AdventureWorks-for-Postgres) — MIT License. Creates schemas, tables, primary/foreign keys, views. Kept as plain text so schema changes are visible in git history. |
+| `adventureworks-csvs.tar.gz`   | 18M  | 69 tab-delimited CSV files from Microsoft's [AdventureWorks OLTP archive](https://github.com/Microsoft/sql-server-samples/releases/download/adventureworks/AdventureWorks-oltp-install-script.zip), post-processed by lorint's `update_csvs.rb` (Address.csv transcoded from Windows-1252 to UTF-8). MIT License. |
+| `LICENSE.lorint`               | 1K   | MIT License from `lorint/AdventureWorks-for-Postgres`.                                    |
+
+The Docker build extracts the tarball into `/docker-entrypoint-initdb.d/aw-data/` so that at first container boot the initdb scripts can run `\copy` against the CSVs.
 
 The dataset represents a fictitious bicycle-parts wholesaler **Adventure Works
 Cycles**. It ships with:
@@ -45,11 +47,12 @@ mkdir -p /tmp/awpg/data && cd /tmp/awpg/data
 unzip /tmp/aw-oltp.zip
 cp /tmp/awpg/update_csvs.rb /tmp/awpg/install.sql .
 
-# 4. Run the ruby post-processor (converts SQL Server CSVs to tab-delimited)
+# 4. Run the ruby post-processor (only Address.csv is actually rewritten)
 ruby update_csvs.rb
 
-# 5. Copy into this repo
-cp install.sql *.csv \
+# 5. Rebuild the committed artifacts
+tar -czf adventureworks-csvs.tar.gz *.csv
+cp install.sql adventureworks-csvs.tar.gz \
   /Users/jefflim/projects/adventureworks-dspy-demo/data/adventureworks/
 ```
 
