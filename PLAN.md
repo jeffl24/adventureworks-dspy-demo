@@ -160,9 +160,19 @@
 
 ## Phase 10 — UI adaptation
 
-- ⬜ **Task 10.1**: Copy `ui/` from vivid_cloud. Delete `ui/src/lib/cognito*`, any AWS-Amplify imports, and config files under `ui/src/amplify*`.
-- ⬜ **Task 10.2**: `ui/package.json` — drop `@aws-amplify/auth`, `aws-amplify`. Run `npm install` to regenerate `package-lock.json`. Commit the new lockfile.
-- ⬜ **Task 10.3**: `ui/src/lib/auth.ts` — simplify to always-local mode. Mock user id, mock session id.
+- ✅ **Task 10.1**: Copy `ui/` from vivid_cloud. Delete `ui/src/lib/cognito*`, any AWS-Amplify imports, and config files under `ui/src/amplify*`.
+  - Copied full `ui/` tree from vivid_cloud_agentic_colab; removed stale build artifacts (`dist`, `tsconfig.*.tsbuildinfo`).
+  - Rewrote `ui/src/lib/auth.ts` to a local-only stub (self-contained `AuthSession` interface, mock `local-mock-token`, no-op `configureAuth`/`redirectToLoginPage`).
+  - Simplified `ui/src/utils/authUtils.ts` — `getAuthorizedHeaders()` now returns `{}` for the local JWT bypass.
+  - Stripped `ui/src/hooks/useChat.ts` of all `VITE_COGNITO_POOL_ID`/`VITE_LOCAL_MODE`/`idToken`/`Bearer` logic; request headers start empty.
+  - Simplified `ui/src/components/App/App.tsx` — removed `getAuthSession`/`redirectToLoginPage`, `useEffect` just flips `loggedIn=true` immediately.
+  - Simplified `ui/src/components/SignedURLChip.tsx` to a read-only MUI `Chip` (no more `/private/sign_url` fetch, no Cognito check).
+- ✅ **Task 10.2**: `ui/package.json` — drop `@aws-amplify/auth`, `aws-amplify`. Run `npm install` to regenerate `package-lock.json`. Commit the new lockfile.
+  - Removed `@aws-amplify/auth` and `aws-amplify` from `dependencies`.
+  - Replaced the hardcoded `vc-dev.turing-ai-engineering.com` `build:dev` script with `"build:dev": "npm run build"`.
+  - Ran `npm install` to regenerate `package-lock.json`; verified no `amplify` entries remain.
+- ✅ **Task 10.3**: `ui/src/lib/auth.ts` — simplify to always-local mode. Mock user id, mock session id.
+  - Completed as part of Task 10.1 above. `getAuthSession()` returns a resolved `AuthSession` with mock `idToken`/`accessToken` string literals. `configureAuth` and `redirectToLoginPage` are no-ops that log once.
 - ⬜ **Task 10.4**: Rebrand: change app title to "AdventureWorks SQL Chat", swap logo / emoji to 🚴 (bike), update favicon, update any "VividCloud" string literals.
 - ⬜ **Task 10.5**: Seed example prompts in the chat landing screen to the AdventureWorks list from the README.
 - ⬜ **Task 10.6**: `ui/public/appConfig.js.template` — ensure it still fills in from the compose-build args; no Cognito entries.

@@ -1,0 +1,4 @@
+window.globalConfig = {
+  apiHost: "$API_HOSTNAME",
+  oauthRedirect: "$CLIENT_HOSTNAME"
+};
