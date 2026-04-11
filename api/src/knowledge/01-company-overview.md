@@ -13,12 +13,16 @@ in this knowledge base assume the OLTP tables under the `sales`,
 ## Business at a glance
 
 - **Headquarters**: Bothell, Washington, USA.
-- **Fiscal year**: July 1 through June 30 (so fiscal year 2014 runs
-  2013-07-01 through 2014-06-30).
-- **Data coverage in this demo**: sales orders span **2011-05-31 through
-  2014-06-30**. Any question phrased without an explicit year should be
-  interpreted against this window — the dataset does not contain
-  anything after June 2014.
+- **Fiscal year**: July 1 through June 30 (so a fiscal year ending in
+  June covers the preceding twelve months).
+- **Data coverage in this demo**: the bundled lorint postgres port of
+  AdventureWorks shifts every order date forward at install time, so the
+  dataset always covers roughly the last three calendar years from the
+  day the postgres image was built. Anchor "this year" / "last year" /
+  "most recent" off `MAX(soh.orderdate)` rather than hardcoding a year.
+  Before running an aggregate against a user-provided year, verify
+  coverage with `SELECT EXTRACT(YEAR FROM orderdate), count(*) FROM
+  sales.salesorderheader GROUP BY 1`.
 - **Reporting currency**: US dollars. The OLTP schema does store per-
   order `currencyrate`, but unless a question explicitly asks for a
   non-USD breakdown, prefer raw USD values.

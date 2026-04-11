@@ -20,4 +20,19 @@ def set_trace_tags(**kwargs) -> None:
         return
 
     for key, value in kwargs.items():
-        mlflow.set_trace_tag(trace_id, key, str(value))
+        try:
+            mlflow.set_trace_tag(trace_id, key, str(value))
+        except Exception as exc:
+            # With MLflow async logging enabled (the default for this demo)
+            # the trace row is still in the client-side buffer when
+            # conclude_stream() fires — tagging races the flush and hits
+            # `FOREIGN KEY constraint failed` on trace_tags. The tags are
+            # non-critical (just user/session metadata), so log and move on
+            # instead of crashing the SSE stream with a 500.
+            logger.warning(
+                "Failed to set MLflow trace tag %s=%s on trace %s: %s",
+                key,
+                value,
+                trace_id,
+                exc,
+            )

@@ -22,15 +22,17 @@ sales.salesorderheader soh
 
 ### Preferred revenue measure
 
-Always use `sum(sod.linetotal)` for revenue. It is the
-database-computed column `unitprice * (1 - unitpricediscount) * orderqty`
-and is already net of line-level discounts. Do **not** use
-`sum(soh.totaldue)` — that includes freight and tax and will
-over-count when you're really asking about product revenue.
+Always compute revenue as
+`sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount))`. The
+Microsoft SQL Server original exposes this as a computed `linetotal`
+column, but the lorint postgres port **dropped it** — if you try to
+`SELECT sod.linetotal` the query will fail with an "undefined column"
+error. Do **not** use `sum(soh.totaldue)` for product revenue either —
+that includes freight and tax and will over-count.
 
 | You want…                       | Use                                            |
 |---------------------------------|------------------------------------------------|
-| Net product revenue             | `sum(sod.linetotal)`                           |
+| Net product revenue             | `sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount))` |
 | Gross revenue incl. tax/freight | `sum(soh.totaldue)`                            |
 | Units sold                      | `sum(sod.orderqty)`                            |
 | Order count                     | `count(distinct soh.salesorderid)`             |

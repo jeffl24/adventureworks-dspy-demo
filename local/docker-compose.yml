@@ -58,12 +58,19 @@ services:
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.17.2
     container_name: aw-dspy-mlflow
+    # --serve-artifacts proxies artifact uploads/downloads through the
+    # tracking REST API so clients in other containers don't need access
+    # to the mlflow server's filesystem. Without this, the MLflow v3
+    # tracing exporter in the api container tries to open /mlflow/…
+    # locally and fails with "Permission denied", which breaks trace
+    # logging and then trips set_trace_tag with a FOREIGN KEY error.
     command: >
       mlflow server
       --host 0.0.0.0
       --port 5000
       --backend-store-uri sqlite:////mlflow/mlflow.db
-      --default-artifact-root /mlflow/artifacts
+      --serve-artifacts
+      --artifacts-destination /mlflow/artifacts
     ports:
       - "5001:5000"
     volumes:

@@ -35,11 +35,17 @@ Services:
 
 ## Example Prompts
 
-- "What were total sales by month in 2013?"
-- "Show me a stacked bar chart of sales by territory by month for Q4 2013."
+- "What were total sales by month last year?"
+- "Show me a stacked bar chart of sales by territory by month for the most recent full quarter."
 - "Which sales territory had the highest revenue last year?"
-- "Top 10 products by units sold in 2013."
+- "Top 10 products by units sold in the most recent year."
 - "Which customers have placed the most orders?"
+
+> **Note on dates.** The bundled lorint/AdventureWorks-for-Postgres port
+> shifts every order date forward to install time, so the dataset's year
+> range depends on when the `postgres` image was built (it's roughly the
+> current year back ~3 years). Use relative phrasing ("last year", "most
+> recent quarter") rather than hardcoding a calendar year like `2013`.
 
 ## Commands
 

@@ -19,7 +19,7 @@ abbreviations the SQL agent may encounter in user questions.
 |------|---------|
 | **Order** | A single `sales.salesorderheader` row. Identified by `salesorderid`. |
 | **Line item** | A single `sales.salesorderdetail` row within an order. Identified by `salesorderdetailid`. |
-| **Line total** | `unitprice * (1 - unitpricediscount) * orderqty`. Stored as `linetotal`. This is the preferred revenue measure. |
+| **Line total** | `unitprice * (1 - unitpricediscount) * orderqty`. The Microsoft original stores this as a computed `linetotal` column, but the lorint postgres port of AdventureWorks dropped it — compute it inline. This is still the preferred revenue measure. |
 | **Subtotal** | Header-level sum of all line totals before tax and freight. `salesorderheader.subtotal`. |
 | **Total due** | `subtotal + taxamt + freight`. `salesorderheader.totaldue`. |
 | **AOV** | Average Order Value. `sum(subtotal) / count(distinct salesorderid)` at header level. |
@@ -48,15 +48,18 @@ abbreviations the SQL agent may encounter in user questions.
 
 | Term | Meaning |
 |------|---------|
-| **Fiscal year** | July 1 – June 30. FY2014 = 2013-07-01 through 2014-06-30. |
+| **Fiscal year** | July 1 – June 30. A "fiscal year" label corresponds to the twelve months ending June 30 of that year. |
 | **Calendar year** | January 1 – December 31. Use this unless the user explicitly says "fiscal". |
 | **Order date** | `salesorderheader.orderdate`. Almost always the right column for time-series. |
 | **Ship date** | `salesorderheader.shipdate`. NULL until the order ships. |
 
 ## Data window
 
-The demo AdventureWorks instance contains orders from
-**2011-05-31 through 2014-06-30**. Anything outside that range returns
-zero rows — when a user asks about "last month" or "this year", interpret
-it relative to the latest `orderdate` in the data, not today's wall-clock
-date.
+The bundled lorint postgres port of AdventureWorks rolls every order
+date forward at install time, so the dataset always covers roughly the
+last three calendar years relative to when the postgres image was built.
+The exact range is install-time-dependent — anchor "last month" / "this
+year" / "most recent" off `MAX(soh.orderdate)` instead of hardcoding a
+specific year. Before running an aggregate against a user-provided year,
+verify coverage with
+`SELECT EXTRACT(YEAR FROM orderdate), count(*) FROM sales.salesorderheader GROUP BY 1`.

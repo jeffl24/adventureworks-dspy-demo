@@ -6,8 +6,13 @@ prefer whatever this document specifies.
 
 ## Revenue
 
-- **Preferred measure**: `sum(sod.linetotal)` from `salesorderdetail`.
-  It is net of line-level discounts and excludes tax and freight.
+- **Preferred measure**: compute line totals inline as
+  `sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount))`.
+  The Microsoft original exposes this as a computed `linetotal` column,
+  but the lorint postgres port dropped it — the column does not exist
+  in this database and any query referencing `sod.linetotal` will fail.
+  The expression above is net of line-level discounts and excludes tax
+  and freight.
 - **Do not** use `sum(soh.totaldue)` or `sum(soh.subtotal)` for
   revenue unless the user explicitly asks for "gross revenue including
   tax and freight". `subtotal` and `totaldue` live at the header level
@@ -21,18 +26,22 @@ prefer whatever this document specifies.
 - The default time grain is **month** (`date_trunc('month',
   soh.orderdate)`). Use quarter or year only when the user explicitly
   asks for them or when the window is longer than 2 years.
-- When a question says "last year", interpret it relative to the
-  **latest order date in the dataset** (2014-06-30), not today. So
-  "last year" ≈ 2013-07-01 through 2014-06-30 and "this year" ≈
-  calendar 2014 (Jan–Jun).
+- The lorint postgres port of AdventureWorks shifts every order date
+  forward at install time, so the exact year range is install-time
+  dependent (roughly the last three calendar years). When a question
+  says "last year" or "this year", anchor the window off
+  `MAX(soh.orderdate)` rather than hardcoding a calendar year. Before
+  running an aggregate against a user-provided year, verify coverage
+  with `SELECT EXTRACT(YEAR FROM orderdate), count(*) FROM
+  sales.salesorderheader GROUP BY 1`.
 - Always sort time-series ascending by the time bucket.
 
 ## Fiscal vs. calendar year
 
 - Default to **calendar year** unless the user says "fiscal year" or
   "FY".
-- Fiscal year runs **July 1 – June 30**. FY2014 = 2013-07-01 through
-  2014-06-30.
+- Fiscal year runs **July 1 – June 30**. A fiscal year labeled by its
+  June-ending year covers the twelve months ending that June.
 
 ## Top-N
 

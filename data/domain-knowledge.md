@@ -5,9 +5,16 @@ used by Microsoft as the sample dataset for AdventureWorks. This document
 describes the business in enough depth for the SQL agent to interpret
 natural-language questions about sales data.
 
-> **Dataset coverage:** orders run from **2011-05-31 through 2014-06-30**.
-> Any question about "this year", "recent", "latest", etc. should be
-> interpreted relative to that window, not the current calendar date.
+> **Dataset coverage:** the lorint/AdventureWorks-for-Postgres port rolls
+> every date in `install.sql` **forward to install time** — concretely, the
+> original 2011-05-31 → 2014-06-30 window is shifted so the latest order
+> lands near today's wall clock. As a result, the exact year range depends
+> on when the postgres image was built. **Do not hardcode years in
+> queries.** For "this year" / "last year" / "recent", compute bounds from
+> `max(soh.orderdate)` instead of assuming a specific calendar year. If the
+> user names a year, verify it exists with a quick `SELECT
+> EXTRACT(YEAR FROM orderdate), count(*) FROM sales.salesorderheader GROUP
+> BY 1` before running the real query.
 
 ---
 
@@ -143,8 +150,8 @@ Their `commissionpct` column drives commission calculation; `bonus`,
 `salesytd`, and `saleslastyear` are denormalized roll-ups.
 
 If a user asks "top salespeople", rank by attributed revenue
-(`sum(sod.linetotal)` joined through the salesperson path), not by the
-denormalized `salesytd` column.
+(`sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount))` joined
+through the salesperson path), not by the denormalized `salesytd` column.
 
 ---
 
@@ -179,18 +186,24 @@ on `soh.orderdate`. If you need to bucket time:
 
 ## 8. Money columns — which to use
 
+> **⚠️ `sod.linetotal` does not exist.** The Microsoft SQL Server original
+> defines `LineTotal` as a computed column, but the lorint postgres port
+> did **not** carry it over — `\d sales.salesorderdetail` confirms the
+> column is absent. Compute it inline with
+> `sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)`.
+
 | Question shape                                           | Preferred expression                    |
 | -------------------------------------------------------- | --------------------------------------- |
-| "Revenue" / "sales" (line-level, respects discounts)     | `sum(sod.linetotal)`                    |
+| "Revenue" / "sales" (line-level, respects discounts)     | `sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount))` |
 | Order-level subtotal (pre-tax, pre-freight)              | `sum(soh.subtotal)`                     |
 | Total collected from customer (incl. tax + freight)      | `sum(soh.totaldue)`                     |
 | Average order value                                      | `avg(soh.totaldue)` or `avg(soh.subtotal)` |
 | Discount impact                                          | `sum(sod.unitprice * sod.unitpricediscount * sod.orderqty)` |
-| Gross margin (approx)                                    | `sum(sod.linetotal - p.standardcost * sod.orderqty)` |
+| Gross margin (approx)                                    | `sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount) - p.standardcost * sod.orderqty)` |
 
-Default to `sum(sod.linetotal)` unless the question explicitly asks for
-something else — it's the most faithful measure of "revenue" in this
-dataset because it already accounts for line-level discounts.
+Default to the discounted line-total expression above unless the question
+explicitly asks for something else — it's the most faithful measure of
+"revenue" in this dataset because it accounts for line-level discounts.
 
 ---
 
@@ -203,8 +216,9 @@ dataset because it already accounts for line-level discounts.
   path with an inner JOIN will silently drop all online orders.
 - **`soh.onlineorderflag`** distinguishes online (true) from reseller
   (false) orders at a glance — simpler than checking salespersonid.
-- **`soh.subtotal` ≈ `sum(sod.linetotal)`** per order but not always
-  exact — rounding differences exist. Prefer summing `sod.linetotal`
-  for aggregate revenue questions.
+- **`soh.subtotal` ≈ the line-level sum** per order but not always
+  exact — rounding differences exist. Prefer the explicit
+  `sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount))`
+  expression for aggregate revenue questions.
 - **Currency rate** (`sales.currencyrate`) exists but almost every order
   is in USD; safe to ignore unless a user asks about currency explicitly.

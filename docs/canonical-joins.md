@@ -36,15 +36,17 @@ production.productcategory    (pc)
 | Table                         | Grain                    | Money columns                                           | Date columns                           |
 | ----------------------------- | ------------------------ | ------------------------------------------------------- | -------------------------------------- |
 | `sales.salesorderheader`      | one per order            | `subtotal`, `taxamt`, `freight`, `totaldue`             | `orderdate`, `shipdate`, `duedate`     |
-| `sales.salesorderdetail`      | one per line item        | `unitprice`, `unitpricediscount`, `linetotal`           | (carries `modifieddate` only)          |
+| `sales.salesorderdetail`      | one per line item        | `unitprice`, `unitpricediscount`, `orderqty` (no `linetotal` — compute inline) | (carries `modifieddate` only)          |
 | `production.product`          | one per SKU              | `listprice`, `standardcost`                             | `sellstartdate`, `sellenddate`         |
 | `production.productsubcategory` | one per subcategory      | —                                                       | —                                      |
 | `production.productcategory`  | one per top-level cat    | —                                                       | —                                      |
 
-> **Preferred monetary measure**: use `sod.linetotal` (already
-> `unitprice * (1 - unitpricediscount) * orderqty`). Fall back to
-> `soh.subtotal` for order-level totals or `soh.totaldue` when tax/freight
-> should be included.
+> **Preferred monetary measure**: compute line totals inline as
+> `sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)`. The
+> Microsoft original exposes this as a computed `linetotal` column, but
+> the lorint postgres port dropped it — the column does **not** exist.
+> Fall back to `soh.subtotal` for order-level totals or `soh.totaldue`
+> when tax/freight should be included.
 
 ---
 
@@ -140,8 +142,12 @@ sales.salesreason          (r)
 
 ## 6. Canonical time bucketing
 
-AdventureWorks order dates span **2011-05-31 through 2014-06-30**. Prefer
-`soh.orderdate` over `soh.duedate` or `soh.shipdate` for revenue timing.
+The lorint postgres port of AdventureWorks shifts order dates forward to
+install time, so the exact window depends on when the postgres image was
+built (roughly the last three calendar years). Anchor "last year" /
+"most recent" off `max(soh.orderdate)` rather than hardcoding a year.
+Prefer `soh.orderdate` over `soh.duedate` or `soh.shipdate` for revenue
+timing.
 
 Common bucketings:
 
@@ -167,7 +173,7 @@ There is no fiscal-calendar table in AdventureWorks — if a user asks about
 
 ```sql
 SELECT date_trunc('month', soh.orderdate) AS order_month,
-       SUM(sod.linetotal)                 AS revenue
+       SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue
 FROM sales.salesorderheader soh
 JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid
 GROUP BY 1
@@ -179,7 +185,7 @@ ORDER BY 1;
 ```sql
 SELECT date_trunc('month', soh.orderdate) AS order_month,
        st.name                            AS territory,
-       SUM(sod.linetotal)                 AS revenue
+       SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue
 FROM sales.salesorderheader soh
 JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid
 JOIN sales.salesterritory   st  ON st.territoryid  = soh.territoryid
@@ -192,7 +198,7 @@ ORDER BY 1, 2;
 ```sql
 SELECT p.name             AS product,
        pc.name            AS category,
-       SUM(sod.linetotal) AS revenue
+       SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue
 FROM sales.salesorderdetail sod
 JOIN production.product              p   ON p.productid             = sod.productid
 LEFT JOIN production.productsubcategory psc ON psc.productsubcategoryid = p.productsubcategoryid
