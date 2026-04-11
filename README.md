@@ -33,6 +33,17 @@ Services:
 | API     | http://localhost:8000    |
 | MLflow  | http://localhost:5001    |
 
+## Screenshots
+
+Live captures of the demo running locally against the AdventureWorks data.
+
+| | |
+| --- | --- |
+| **Landing page** with the example prompts as one-click chips | **SQL agent** answering "total sales by month last year" |
+| ![Landing](docs/screenshots/01-landing.png) | ![SQL — monthly sales](docs/screenshots/02-sql-monthly-sales.png) |
+| **Charting agent** rendering an ECharts stacked bar of sales by territory for the most recent quarter | **Knowledge agent** answering "online vs reseller orders" from the ingested markdown docs |
+| ![Chart — territory by month](docs/screenshots/03-chart-territory-by-month.png) | ![Knowledge — online vs reseller](docs/screenshots/04-knowledge-online-vs-reseller.png) |
+
 ## Example Prompts
 
 - "What were total sales by month last year?"

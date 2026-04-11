@@ -4,10 +4,10 @@ import ChatInput from './ChatInput'; // Assuming ChatInput is in the same direct
 import ChatItem from './ChatItem';
 
 const EXAMPLE_PROMPTS: string[] = [
-  'What were total sales by month in 2013?',
-  'Show me a stacked bar chart of sales by territory by month for Q4 2013.',
+  'What were total sales by month last year?',
+  'Show me a stacked bar chart of sales by territory by month for the most recent full quarter.',
   'Which sales territory had the highest revenue last year?',
-  'Top 10 products by units sold in 2013.',
+  'Top 10 products by units sold in the most recent year.',
   'Which customers have placed the most orders?',
 ];
 import PlanningStepsCard from './PlanningStepsCard';
