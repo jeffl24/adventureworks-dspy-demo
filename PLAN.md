@@ -52,11 +52,13 @@
   - **Dropped**: `boto3`, `sagemaker-mlflow`, `pdfplumber`, `openpyxl`, `matplotlib`, `mcp` (none are needed once reports are gone)
   - **Kept**: `dspy==3.0.0b2` (retained the beta pin — DSPy 3.0 stable is not released as of 2026-04; the agents heavily use `dspy.ChainOfThought`/`dspy.context`/streaming APIs and the fact system ships with lock files built against 3.0.0b2), `fastapi`, `sse-starlette`, `litellm`, `sqlmodel`, `asyncpg`, `alembic`, `pgvector`, `sentence-transformers`, `torch` (CPU wheels), `langchain`, `langgraph`, `mlflow`, `pydantic-settings`, `python-jose`, `uvicorn[standard]`, `pypdf` (for knowledge RAG document loader)
   - Refresh `uv.lock` in Task 3.5.
-- ⬜ **Task 3.4**: Rewrite `api/Dockerfile`:
-  - Base `python:3.12-slim`
-  - Drop the `pandoc` / `texlive` install (reports are gone)
-  - Keep the embedding-model prefetch stage guarded by `ENABLE_FACT_SYSTEM` or `ENABLE_KNOWLEDGE_SYSTEM`
-  - Drop AWS CLI and any `boto3` references
+- ✅ **Task 3.4**: Rewrite `api/Dockerfile`:
+  - Base `python:3.12-slim` (was 3.13-slim)
+  - Dropped the `pandoc` + `texlive-*` apt install (reports are gone)
+  - Dropped the `busybox-stage` + `wget` shim (only needed by the report worker)
+  - Dropped the `REPORT_*_CONFIG_PATH` envs and the `/reports/` writable dir
+  - Embedding-model prefetch stage now also guards on `ENABLE_KNOWLEDGE_SYSTEM` (not just `ENABLE_FACT_SYSTEM`)
+  - No AWS CLI or `boto3` references remain.
 - ⬜ **Task 3.5**: Run `uv sync` (or `uv lock`) inside a Python 3.12 venv to regenerate `api/uv.lock` without removed deps. Commit the lockfile.
 
 ---
