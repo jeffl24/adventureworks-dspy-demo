@@ -19,12 +19,12 @@ logger = logging.getLogger(__name__)
 
 def _load_env_files() -> None:
     """
-    Load env files in order (Phase B: environment file separation).
+    Load env files in order.
 
     Load order:
     1. .env (base defaults)
     2. .env.{ENVIRONMENT} if exists (e.g. .env.local, .env.staging)
-    3. os.environ wins (preserved from ECS/shell - setdefault semantics)
+    3. os.environ wins (preserved from shell/Docker - setdefault semantics)
 
     Uses api/ as base directory (cwd when app runs).
     """
@@ -36,7 +36,7 @@ def _load_env_files() -> None:
         # Running from repo root
         base_dir = base_dir / "api"
 
-    # Preserve vars already set (e.g. from ECS task definition)
+    # Preserve vars already set (e.g. from Docker Compose environment)
     pre_existing = {k: os.environ[k] for k in list(os.environ.keys())}
 
     # 1. Load .env (base)
@@ -45,7 +45,6 @@ def _load_env_files() -> None:
         load_dotenv(env_file, override=True)
 
     # 2. Load .env.{ENVIRONMENT} if exists (overrides .env)
-    # Use pre_existing ENVIRONMENT so ECS value drives which file we load
     environment = pre_existing.get("ENVIRONMENT") or os.getenv("ENVIRONMENT", "local")
     env_specific = base_dir / f".env.{environment}"
     if env_specific.exists():
@@ -69,10 +68,10 @@ TRUTHY_VALUES = ("true", "t", "yes", "y", "1")
 DEFAULT_DB_CONNECTION_STR = "postgresql+asyncpg://postgres:@postgres:5432/postgres"
 APP_DB_CONNECTION_STRING = _settings.app_db_connection_string
 
-DEFAULT_TIMESCALE_CONNECTION_STR = "postgresql+asyncpg://postgres:@postgres:5432/timescale"
-TIMESCALE_CONNECTION_STRING = _settings.timescale_connection_string
+# SQL agent target DB (AdventureWorks)
+SQL_AGENT_CONNECTION_STRING = _settings.sql_agent_db_connection_string
 
-# LLM Model Configuration (defaults to Ollama for local development)
+# LLM Model Configuration (Gemini by default for local development)
 DEFAULT_LLM_MODEL_ID = _settings.default_llm_model_id
 QUERY_HANDLING_LLM_MODEL_ID = _settings.query_handling_llm_model_id
 SQL_AGENT_LLM_MODEL_ID = _settings.sql_agent_llm_model_id_resolved
@@ -132,26 +131,14 @@ async def startup() -> None:
 
 async def _configure_mlflow_tracing() -> None:
     """
-    Configure MLflow tracing with proper error handling.
-
-    For AWS SageMaker MLflow, this requires:
-    1. Valid AWS credentials (AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY or AWS_PROFILE)
-    2. Proper IAM permissions for the SageMaker MLflow tracking server
-
-    Reference implementation: dspy-example/dspy_memory_example.py
+    Configure MLflow tracing against the local MLflow container.
     """
     # Step 1: Enable DSPy autologging first
     mlflow.dspy.autolog()  # type: ignore
     logger.info("MLflow DSPy autologging enabled")
 
     # Step 2: Configure tracking URI and experiment
-    is_sagemaker = MLFLOW_TRACKING_URI.startswith("arn:aws:sagemaker")
-
     try:
-        # Validate AWS credentials if using SageMaker
-        if is_sagemaker:
-            _validate_aws_credentials()
-
         logger.info(f"Setting MLflow tracking URI: {MLFLOW_TRACKING_URI}")
         mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 
@@ -162,63 +149,12 @@ async def _configure_mlflow_tracing() -> None:
         mlflow.config.enable_async_logging()
         logger.info("MLflow async logging enabled")
 
-        logger.info(
-            f"MLflow configured successfully for {'SageMaker' if is_sagemaker else 'local'}"
-        )
+        logger.info("MLflow configured successfully for local server")
 
     except Exception as e:
         logger.warning(f"MLflow setup failed: {e}")
-        if is_sagemaker:
-            logger.warning("Possible causes:")
-            logger.warning(
-                "  1. Missing AWS credentials (AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY or AWS_PROFILE)"
-            )
-            logger.warning("  2. Incorrect SageMaker tracking server ARN")
-            logger.warning("  3. Insufficient IAM permissions")
+        logger.warning("Tracing will be disabled for this session")
 
-            # Fallback to local MLflow if available
-            fallback_uri = "http://mlflow:5000"
-            logger.warning(f"Falling back to local MLflow: {fallback_uri}")
-            try:
-                mlflow.set_tracking_uri(fallback_uri)
-                mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
-                mlflow.config.enable_async_logging()
-                logger.info("MLflow fallback to local server successful")
-            except Exception as fallback_error:
-                logger.error(f"MLflow fallback also failed: {fallback_error}")
-                logger.error("Tracing will be disabled for this session")
-
-
-def _validate_aws_credentials() -> None:
-    """
-    Validate that AWS credentials are available for SageMaker MLflow.
-
-    Logs a warning if no explicit credentials are found, but does not fail
-    since credentials may come from instance metadata (ECS/EC2).
-    """
-    has_explicit_creds = os.getenv("AWS_ACCESS_KEY_ID") and os.getenv(
-        "AWS_SECRET_ACCESS_KEY"
-    )
-    has_profile = os.getenv("AWS_PROFILE")
-    has_role = os.getenv("AWS_ROLE_ARN")  # For assumed roles
-
-    # In ECS/EC2, credentials may come from instance metadata
-    # So we just log a warning instead of failing
-    if not (has_explicit_creds or has_profile or has_role):
-        logger.warning(
-            "No explicit AWS credentials found. "
-            "Relying on instance metadata or default credential chain. "
-            "Set AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY or AWS_PROFILE for explicit credentials."
-        )
-
-
-# Local Storage Configuration
-REPORT_S3_BUCKET = _settings.report_s3_bucket  # None = local storage
-REPORTS_STORAGE_PATH = _settings.reports_storage_path
-API_BASE_URL = _settings.api_base_url
-
-# Agent Configuration
-# Using native DSPy tools for all implementations
 
 # PGVector
 PG_COLLECTION_NAME = _settings.pg_collection_name
@@ -229,30 +165,18 @@ ENABLE_TRACING = _settings.enable_tracing
 CLIENT_APP_HOSTNAME = _settings.client_app_hostname
 EC2_CLIENT_HOSTNAME = _settings.ec2_client_hostname
 EMBEDDING_MODEL = _settings.embedding_model
-DOCUMENT_BUCKET = None  # Not used in local mode
 
 # Config paths (relative to api/ cwd; ../config for local, config/ when copied into container)
 AGENT_CONFIG_PATH = _settings.agent_config_path
 SQL_AGENT_CONFIG_PATH = _settings.sql_agent_config_path
 DB_SEED_FILE_PATH = _settings.db_seed_file_path
-REPORT_CONFIG_PATH = _settings.report_config_path
-REPORT_MAPPING_CONFIG_PATH = _settings.report_mapping_config_path
-TAG_MAPPING_CONFIG_PATH = _settings.tag_mapping_config_path
 CORS_ALLOW_ORIGINS = _settings.cors_allow_origins
 
 # MLflow
 MLFLOW_TRACKING_URI = _settings.mlflow_tracking_uri
 MLFLOW_EXPERIMENT_NAME = _settings.mlflow_experiment_name
 
-# Gitlab
-GITLAB_ACCESS_TOKEN = _settings.gitlab_access_token
-OPENAPI_SPEC_FILE = "gitlab-openapi-spec.yaml"
-API_AGENT_NAME = "api_agent"
-
-# SQL Agent Database
-SQL_AGENT_CONNECTION_STRING = TIMESCALE_CONNECTION_STRING
-
-# SQL Agent Database Overrides
+# SQL Agent Database Overrides (consumed by my_agent/DatabaseManager.py via os.getenv)
 SQL_AGENT_DB_HOST = _settings.sql_agent_db_host
 SQL_AGENT_DB_PORT = _settings.sql_agent_db_port
 SQL_AGENT_DB_NAME = _settings.sql_agent_db_name
