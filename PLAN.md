@@ -47,12 +47,11 @@
   - Any `api/src/workers/` scheduler code that depends on reports
   - `api/migrations/versions/*report_job*`
   - Also removed: `api/src/report/` (PDF assembly), `api/src/utilities/timescale_loader.py`, `api/src/test/test_real_timescale.py`, `api/src/services/jeff-SERVICES_EXPLANATION.md` (stale docs). Updated `app.py`, `routes.py`, `sql_agent.py`, `db/models.py` to remove imports/usages of the deleted modules (SQL agent tag-lookup stages are marked dead-code pending Phase 5 rewrite).
-- ⬜ **Task 3.3**: Rewrite `api/pyproject.toml`:
-  - Python 3.12
-  - **Drop**: `boto3`, `sagemaker-mlflow`, `pdfplumber`, `openpyxl`, `matplotlib` (charting uses echarts client-side), any `aws-*` pkgs
-  - **Keep**: `dspy`, `fastapi`, `sse-starlette`, `litellm`, `sqlmodel`, `asyncpg`, `alembic`, `pgvector`, `sentence-transformers`, `torch` (CPU wheels via `--extra-index-url`), `langchain`, `langgraph`, `mlflow`, `pydantic-settings`, `python-jose`, `uvicorn`
-  - Pin `dspy` to a stable release (no `3.0.0b2` unless required by code we keep)
-  - Refresh `uv.lock` in a later task.
+- ✅ **Task 3.3**: Rewrite `api/pyproject.toml`:
+  - Python 3.12 (pinned `>=3.12,<3.13`)
+  - **Dropped**: `boto3`, `sagemaker-mlflow`, `pdfplumber`, `openpyxl`, `matplotlib`, `mcp` (none are needed once reports are gone)
+  - **Kept**: `dspy==3.0.0b2` (retained the beta pin — DSPy 3.0 stable is not released as of 2026-04; the agents heavily use `dspy.ChainOfThought`/`dspy.context`/streaming APIs and the fact system ships with lock files built against 3.0.0b2), `fastapi`, `sse-starlette`, `litellm`, `sqlmodel`, `asyncpg`, `alembic`, `pgvector`, `sentence-transformers`, `torch` (CPU wheels), `langchain`, `langgraph`, `mlflow`, `pydantic-settings`, `python-jose`, `uvicorn[standard]`, `pypdf` (for knowledge RAG document loader)
+  - Refresh `uv.lock` in Task 3.5.
 - ⬜ **Task 3.4**: Rewrite `api/Dockerfile`:
   - Base `python:3.12-slim`
   - Drop the `pandoc` / `texlive` install (reports are gone)
