@@ -14,3 +14,4 @@ scratch*
 **/.DS_Store
 .DS_Store
 .cursorignore
+.claude/settings.local.json
