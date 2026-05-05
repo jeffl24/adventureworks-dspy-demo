@@ -1,0 +1,100 @@
+[
+  {
+    "question": "How many total orders are in the database?",
+    "expected_sql": "SELECT COUNT(*) FROM sales.salesorderheader;",
+    "expected_answer": "There are 31,465 total orders in the database.",
+    "context": "The sales.salesorderheader table contains one row per sales order.",
+    "category": "simple_lookup",
+    "difficulty": "easy",
+    "expected_value": 31465
+  },
+  {
+    "question": "How many orders were placed each year?",
+    "expected_sql": "SELECT EXTRACT(YEAR FROM orderdate) AS year, COUNT(*) AS orders FROM sales.salesorderheader GROUP BY 1 ORDER BY 1;",
+    "expected_answer": "Orders by year: 2022: 1,692 orders, 2023: 3,830 orders, 2024: 14,244 orders, 2025: 11,699 orders.",
+    "context": "The dataset covers orders from 2022-05-30 through 2025-06-29.",
+    "category": "aggregation",
+    "difficulty": "easy"
+  },
+  {
+    "question": "What are the top 5 products by total revenue?",
+    "expected_sql": "SELECT p.name, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderdetail sod JOIN production.product p ON p.productid = sod.productid GROUP BY p.name ORDER BY revenue DESC LIMIT 5;",
+    "expected_answer": "Top 5 products by revenue: 1. Mountain-200 Black, 38 ($4,400,592.80), 2. Mountain-200 Black, 42 ($4,009,494.76), 3. Mountain-200 Silver, 38 ($3,693,678.03), 4. Mountain-200 Silver, 42 ($3,438,478.86), 5. Mountain-200 Silver, 46 ($3,434,256.94).",
+    "context": "Revenue is computed as sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount). The sod.linetotal column does not exist in this postgres port.",
+    "category": "aggregation",
+    "difficulty": "medium"
+  },
+  {
+    "question": "Which sales territory generated the most revenue?",
+    "expected_sql": "SELECT st.name, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid JOIN sales.salesterritory st ON st.territoryid = soh.territoryid GROUP BY st.name ORDER BY revenue DESC LIMIT 1;",
+    "expected_answer": "The Southwest territory generated the most revenue at approximately $24,184,609.60.",
+    "context": "Territory data is joined via sales.salesterritory on soh.territoryid. Southwest is the highest revenue territory.",
+    "category": "aggregation",
+    "difficulty": "medium"
+  },
+  {
+    "question": "Break down revenue by product category.",
+    "expected_sql": "SELECT pc.name AS category, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderdetail sod JOIN production.product p ON p.productid = sod.productid JOIN production.productsubcategory psc ON psc.productsubcategoryid = p.productsubcategoryid JOIN production.productcategory pc ON psc.productcategoryid = pc.productcategoryid GROUP BY pc.name ORDER BY revenue DESC;",
+    "expected_answer": "Revenue by category: Bikes: $94,651,172.70, Components: $11,802,593.29, Clothing: $2,120,542.52, Accessories: $1,272,072.88.",
+    "context": "Products join through production.productsubcategory to production.productcategory. The four categories are Bikes, Components, Clothing, Accessories.",
+    "category": "aggregation",
+    "difficulty": "medium"
+  },
+  {
+    "question": "How many online orders versus reseller orders are there?",
+    "expected_sql": "SELECT CASE WHEN onlineorderflag = true THEN 'Online' ELSE 'Reseller' END AS channel, COUNT(*) AS orders FROM sales.salesorderheader GROUP BY onlineorderflag;",
+    "expected_answer": "Online (B2C): 27,659 orders. Reseller (B2B): 3,806 orders.",
+    "context": "onlineorderflag = true means B2C online, false means B2B reseller. Online orders have salespersonid IS NULL.",
+    "category": "comparison",
+    "difficulty": "easy"
+  },
+  {
+    "question": "What is the total revenue for 2024?",
+    "expected_sql": "SELECT SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid WHERE EXTRACT(YEAR FROM soh.orderdate) = 2024;",
+    "expected_answer": "The total revenue for 2024 was approximately $43,671,889.50.",
+    "context": "2024 is a full calendar year in this dataset (January through December). Revenue computed from line-level data.",
+    "category": "aggregation",
+    "difficulty": "easy"
+  },
+  {
+    "question": "Show the monthly revenue trend for 2024.",
+    "expected_sql": "SELECT date_trunc('month', soh.orderdate)::date AS month, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid WHERE EXTRACT(YEAR FROM soh.orderdate) = 2024 GROUP BY 1 ORDER BY 1;",
+    "expected_answer": "Monthly revenue for 2024: Jan: $2,087,872, Feb: $2,343,260, Mar: $3,407,037, Apr: $2,533,057, May: $3,258,341, Jun: $5,063,798, Jul: $4,918,580, Aug: $3,325,296, Sep: $4,539,829, Oct: $4,820,725, Nov: $3,291,238, Dec: $4,082,853.",
+    "context": "2024 has 12 full months of data. Revenue peaks in June and October. Use date_trunc for monthly grouping.",
+    "category": "time_series",
+    "difficulty": "medium"
+  },
+  {
+    "question": "How many distinct product categories are there?",
+    "expected_sql": "SELECT COUNT(DISTINCT name) FROM production.productcategory;",
+    "expected_answer": "There are 4 product categories: Bikes, Components, Clothing, and Accessories.",
+    "context": "The production.productcategory table has exactly 4 rows.",
+    "category": "simple_lookup",
+    "difficulty": "easy",
+    "expected_value": 4
+  },
+  {
+    "question": "Which territory group has the highest total revenue?",
+    "expected_sql": "SELECT st.\"group\" AS territory_group, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid JOIN sales.salesterritory st ON st.territoryid = soh.territoryid GROUP BY st.\"group\" ORDER BY revenue DESC;",
+    "expected_answer": "North America has the highest revenue, followed by Europe, then Pacific.",
+    "context": "Territory groups are: North America, Europe, Pacific. North America dominates with ~$79M+ total revenue.",
+    "category": "aggregation",
+    "difficulty": "medium"
+  },
+  {
+    "question": "What was the average order value across all orders?",
+    "expected_sql": "SELECT ROUND(AVG(subtotal)::numeric, 2) AS avg_order_value FROM sales.salesorderheader;",
+    "expected_answer": "The average order value is approximately $3,492.",
+    "context": "Average calculated from soh.subtotal across all 31,465 orders. Online orders tend to have lower values than reseller orders.",
+    "category": "aggregation",
+    "difficulty": "easy"
+  },
+  {
+    "question": "What is the date range of orders in the database?",
+    "expected_sql": "SELECT MIN(orderdate) AS earliest, MAX(orderdate) AS latest FROM sales.salesorderheader;",
+    "expected_answer": "Orders span from 2022-05-30 to 2025-06-29.",
+    "context": "The lorint postgres port shifts all dates forward to install time. The original Microsoft range was 2011-2014.",
+    "category": "simple_lookup",
+    "difficulty": "easy"
+  }
+]

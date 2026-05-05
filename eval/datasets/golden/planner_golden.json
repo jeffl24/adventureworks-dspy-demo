@@ -1,0 +1,107 @@
+[
+  {
+    "question": "How many total orders are in the database?",
+    "expected_agent": "sql",
+    "expected_answer": "There are 31,465 total orders in the database.",
+    "category": "simple_lookup",
+    "difficulty": "easy"
+  },
+  {
+    "question": "What were total sales by month in 2024?",
+    "expected_agent": "sql",
+    "expected_answer": "Monthly revenue for 2024 showing all 12 months with revenue figures.",
+    "category": "time_series",
+    "difficulty": "medium"
+  },
+  {
+    "question": "Show me a stacked bar chart of sales by territory by month for 2024.",
+    "expected_agent": "charting",
+    "expected_answer": "A stacked bar chart visualization showing revenue broken down by territory for each month of 2024.",
+    "category": "visualization",
+    "difficulty": "medium"
+  },
+  {
+    "question": "What is the difference between online and reseller orders?",
+    "expected_agent": "knowledge",
+    "expected_answer": "Online orders (B2C) have onlineorderflag=true with individual customers. Reseller orders (B2B) have onlineorderflag=false with store customers and assigned salespeople.",
+    "category": "conceptual",
+    "difficulty": "easy"
+  },
+  {
+    "question": "Top 10 products by revenue.",
+    "expected_agent": "sql",
+    "expected_answer": "A ranked list of the top 10 products by total revenue, with Mountain-200 variants dominating.",
+    "category": "aggregation",
+    "difficulty": "medium"
+  },
+  {
+    "question": "Which territory had the highest revenue last year?",
+    "expected_agent": "sql",
+    "expected_answer": "Southwest territory had the highest revenue.",
+    "category": "aggregation",
+    "difficulty": "medium"
+  },
+  {
+    "question": "Break down revenue by product category.",
+    "expected_agent": "sql",
+    "expected_answer": "Revenue by category: Bikes dominates with ~$94.6M, followed by Components ~$11.8M, Clothing ~$2.1M, Accessories ~$1.3M.",
+    "category": "aggregation",
+    "difficulty": "medium"
+  },
+  {
+    "question": "What are the four product categories at Adventure Works?",
+    "expected_agent": "knowledge",
+    "expected_answer": "Bikes, Components, Clothing, and Accessories.",
+    "category": "factual",
+    "difficulty": "easy"
+  },
+  {
+    "question": "How should I calculate revenue in this database?",
+    "expected_agent": "knowledge",
+    "expected_answer": "Use sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)). The sod.linetotal column does not exist in this postgres port.",
+    "category": "procedural",
+    "difficulty": "medium"
+  },
+  {
+    "question": "Which customers have placed the most orders?",
+    "expected_agent": "sql",
+    "expected_answer": "A ranked list of customers by order count.",
+    "category": "aggregation",
+    "difficulty": "medium"
+  },
+  {
+    "question": "Compare online vs reseller sales by revenue.",
+    "expected_agent": "sql",
+    "expected_answer": "Online revenue: ~$29.4M (27,659 orders). Reseller revenue: ~$80.5M (3,806 orders). Resellers generate much more revenue per order.",
+    "category": "comparison",
+    "difficulty": "medium"
+  },
+  {
+    "question": "Plot quarterly order counts for the entire dataset.",
+    "expected_agent": "charting",
+    "expected_answer": "A chart showing quarterly order counts from 2022 through 2025.",
+    "category": "visualization",
+    "difficulty": "medium"
+  },
+  {
+    "question": "What does AOV mean?",
+    "expected_agent": "knowledge",
+    "expected_answer": "AOV stands for Average Order Value. It is typically calculated as avg(soh.totaldue) or avg(soh.subtotal).",
+    "category": "factual",
+    "difficulty": "easy"
+  },
+  {
+    "question": "How many products are in the Bikes category?",
+    "expected_agent": "sql",
+    "expected_answer": "There are 97 products in the Bikes category.",
+    "category": "simple_lookup",
+    "difficulty": "easy"
+  },
+  {
+    "question": "What is the yearly revenue trend across all years in the dataset?",
+    "expected_agent": "sql",
+    "expected_answer": "2022: $14.6M, 2023: $31.6M, 2024: $43.7M, 2025: $20.0M (partial year).",
+    "category": "time_series",
+    "difficulty": "medium"
+  }
+]

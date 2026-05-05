@@ -1,0 +1,51 @@
+[
+  {
+    "question": "What is the difference between online orders and reseller orders at Adventure Works?",
+    "expected_answer": "Online orders (B2C) have onlineorderflag = true, are placed by individual customers (sales.customer.personid IS NOT NULL), and have salespersonid IS NULL. Reseller orders (B2B) have onlineorderflag = false, are sold through stores (sales.customer.storeid IS NOT NULL), and have an assigned salesperson (soh.salespersonid IS NOT NULL).",
+    "context": "From knowledge base: Adventure Works uses two distinct channels. Online/B2C has onlineorderflag=true, individual customers with personid. Reseller/B2B has onlineorderflag=false, sold through stores with storeid, has assigned salesperson.",
+    "category": "conceptual",
+    "difficulty": "easy"
+  },
+  {
+    "question": "What are the four product categories at Adventure Works?",
+    "expected_answer": "The four product categories are: 1. Bikes (flagship line, includes Mountain Bikes, Road Bikes, and Touring Bikes), 2. Components (frames, handlebars, brakes, etc.), 3. Clothing (jerseys, shorts, gloves, etc.), 4. Accessories (bike racks, helmets, lights, etc.).",
+    "context": "From knowledge base: Adventure Works sells four top-level product categories: Bikes (flagship, largest revenue), Components, Clothing, and Accessories. Each has multiple subcategories.",
+    "category": "factual",
+    "difficulty": "easy"
+  },
+  {
+    "question": "How should revenue be calculated in this database?",
+    "expected_answer": "Revenue should be calculated as sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)). The sod.linetotal column does not exist in this postgres port — it must be computed inline. For order-level totals, use soh.subtotal, or soh.totaldue to include tax and freight.",
+    "context": "From knowledge base: The Microsoft SQL Server original defines LineTotal as a computed column, but the lorint postgres port did not carry it over. Compute line totals inline. Default to the discounted line-total expression for revenue.",
+    "category": "procedural",
+    "difficulty": "medium"
+  },
+  {
+    "question": "What does SKU mean in the context of AdventureWorks?",
+    "expected_answer": "SKU stands for Stock Keeping Unit. In AdventureWorks, each row in production.product is a distinct SKU. A product model can have multiple SKUs (e.g., the same bike in different sizes or colors).",
+    "context": "From glossary: SKU — Stock Keeping Unit. Each row in production.product is a distinct SKU.",
+    "category": "factual",
+    "difficulty": "easy"
+  },
+  {
+    "question": "What is the recommended approach for time-based queries in this dataset?",
+    "expected_answer": "Do not hardcode years in queries. The lorint postgres port shifts all order dates forward to install time, so the exact year range depends on when the postgres image was built. Use MAX(soh.orderdate) to anchor 'this year' and 'last year'. For monthly grouping, use date_trunc('month', soh.orderdate). Prefer soh.orderdate for all time axes.",
+    "context": "From knowledge base: Dataset coverage note says the lorint port rolls every date forward to install time. Do not hardcode years. Compute bounds from max(soh.orderdate). Verify user-provided years exist before running queries.",
+    "category": "procedural",
+    "difficulty": "medium"
+  },
+  {
+    "question": "How does the product hierarchy work in AdventureWorks?",
+    "expected_answer": "The product hierarchy has four levels: productcategory (top, 4 categories) to productsubcategory to productmodel to product (individual SKU). Use LEFT JOIN for subcategory joins because some products (raw components/sub-assemblies) have productsubcategoryid IS NULL.",
+    "context": "From knowledge base: Every product rolls up through productcategory -> productsubcategory -> productmodel -> product. Products without a subcategory are typically raw components. Use LEFT JOIN for subcategory.",
+    "category": "conceptual",
+    "difficulty": "medium"
+  },
+  {
+    "question": "What is the difference between list price and standard cost?",
+    "expected_answer": "List price (production.product.listprice) is the MSRP or suggested retail price. Standard cost (production.product.standardcost) is the manufacturing/acquisition cost to Adventure Works. The difference approximates gross margin. Actual sale price is in sod.unitprice, which may differ from list price due to discounts.",
+    "context": "From knowledge base: listprice is the MSRP, standardcost is the manufacturing cost. Gross margin is approximately linetotal minus standardcost * orderqty.",
+    "category": "conceptual",
+    "difficulty": "medium"
+  }
+]
