@@ -1,0 +1,6 @@
+# Generated evaluation reports and scores
+scores/
+
+# Python cache
+__pycache__/
+*.pyc
