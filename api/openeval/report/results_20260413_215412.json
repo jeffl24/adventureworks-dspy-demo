@@ -1,0 +1,438 @@
+{
+  "timestamp": "2026-04-13T21:49:36.760750",
+  "mode": "dry_run",
+  "suites": {
+    "correctness": {
+      "suite": "correctness",
+      "overall_score": 1.0,
+      "total_examples": 10,
+      "per_question": [
+        {
+          "question": "What were total sales by month last year?",
+          "category": "time_series",
+          "score": 1.0,
+          "generated_answer": "Monthly sales for last year showed seasonal variation, with revenue computed as the sum of line-item totals (orderqty * unitprice * (1 - unitpricediscount)) from sales.salesorderdetail joined to sales.salesorderheader. Results are grouped by month using date_trunc('month', orderdate) and ordered chronologically.",
+          "reasoning": "The generated answer states: \"Monthly sales for last year showed seasonal variation, with revenue computed as the sum of line-item totals (orderqty * unitprice * (1 - unitpricediscount)) from sales.salesorderdetail joined to sales.salesorderheader. Results are grouped by month using date_trunc('mont",
+          "correct_claims": "- Monthly sales for last year showed seasonal variation.\n- Revenue is computed as the sum of line-item totals.\n- The line-item total formula is (orderqty * unitprice * (1 - unitpricediscount)).\n- Data is sourced from sales.salesorderdetail joined to sales.salesorderheader.\n- Results are grouped by month.\n- Grouping is done using date_trunc('month', orderdate).\n- Results are ordered chronologically.",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "Which sales territory had the highest revenue last year?",
+          "category": "aggregation",
+          "score": 1.0,
+          "generated_answer": "The territory with the highest revenue is determined by joining sales.salesorderheader to sales.salesterritory on territoryid and summing line-level revenue. Territories include Northwest, Southwest, Central, Northeast, Southeast, Canada, France, Germany, Australia, and United Kingdom, grouped into North America, Europe, and Pacific.",
+          "reasoning": "The generated answer states that the territory with the highest revenue is determined by joining `sales.salesorderheader` to `sales.salesterritory` on `territoryid` and summing line-level revenue. This matches the expected answer.\nThe generated answer lists the territories as Northwest, Southwest, C",
+          "correct_claims": "The territory with the highest revenue is determined by joining sales.salesorderheader to sales.salesterritory on territoryid and summing line-level revenue.\nTerritories include Northwest, Southwest, Central, Northeast, Southeast, Canada, France, Germany, Australia, and United Kingdom.\nTerritories are grouped into North America, Europe, and Pacific.",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "Top 10 products by units sold in the most recent year.",
+          "category": "ranking",
+          "score": 1.0,
+          "generated_answer": "The top 10 products by units sold are found by joining the order-line spine (salesorderheader \u2192 salesorderdetail \u2192 product), filtering to the most recent full year, summing orderqty per product, and ordering by total units descending with LIMIT 10.",
+          "reasoning": "The generated answer states that the top 10 products are found by joining the order-line spine (salesorderheader \u2192 salesorderdetail \u2192 product), filtering to the most recent full year, summing orderqty per product, and ordering by total units descending with LIMIT 10. This exactly matches all the cla",
+          "correct_claims": "- Joining the order-line spine (salesorderheader \u2192 salesorderdetail \u2192 product)\n- Filtering to the most recent full year\n- Summing orderqty per product\n- Ordering by total units descending with LIMIT 10",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "Which customers have placed the most orders?",
+          "category": "ranking",
+          "score": 1.0,
+          "generated_answer": "Top customers by order count are found by joining sales.salesorderheader to sales.customer and then to either person.person (individual/online) or sales.store (reseller). The customer display name is COALESCE(s.name, pe.firstname || ' ' || pe.lastname). Results show order count per customer, sorted descending.",
+          "reasoning": "The generated answer states that top customers by order count are found by joining `sales.salesorderheader` to `sales.customer`, then to `person.person` (for individual/online) or `sales.store` (for reseller). This matches the expected answer.\nIt also correctly identifies the customer display name a",
+          "correct_claims": "Top customers by order count are found by joining sales.salesorderheader to sales.customer and then to either person.person (individual/online) or sales.store (reseller). The customer display name is COALESCE(s.name, pe.firstname || ' ' || pe.lastname). Results show order count per customer, sorted descending.",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "Break down revenue by product category.",
+          "category": "breakdown",
+          "score": 1.0,
+          "generated_answer": "Revenue by product category (Bikes, Components, Clothing, Accessories) is computed by walking the order-line spine through to production.productcategory: salesorderdetail \u2192 product \u2192 productsubcategory \u2192 productcategory. Revenue is sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) grouped by pc.name.",
+          "reasoning": "The generated answer states that revenue by product category (Bikes, Components, Clothing, Accessories) is computed by walking the order-line spine through to production.productcategory: salesorderdetail \u2192 product \u2192 productsubcategory \u2192 productcategory. This matches the expected answer.\nIt also stat",
+          "correct_claims": "Revenue by product category (Bikes, Components, Clothing, Accessories) is computed by walking the order-line spine through to production.productcategory: salesorderdetail \u2192 product \u2192 productsubcategory \u2192 productcategory. Revenue is sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) grouped by pc.name.",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "Compare online vs reseller sales last year.",
+          "category": "comparison",
+          "score": 1.0,
+          "generated_answer": "Online (B2C) orders have salespersonid IS NULL in salesorderheader, while reseller (B2B) orders have a non-null salespersonid. Revenue for each channel is computed by summing line-level totals, filtered to the most recent full year. The comparison shows order count and total revenue for each channel.",
+          "reasoning": "The generated answer states that \"Online (B2C) orders have salespersonid IS NULL in salesorderheader, while reseller (B2B) orders have a non-null salespersonid.\" This matches the expected answer.\nIt also states that \"Revenue for each channel is computed by summing line-level totals, filtered to the ",
+          "correct_claims": "Online (B2C) orders have salespersonid IS NULL in salesorderheader.\nReseller (B2B) orders have a non-null salespersonid.\nRevenue for each channel is computed by summing line-level totals.\nRevenue is filtered to the most recent full year.\nThe comparison shows order count for each channel.\nThe comparison shows total revenue for each channel.",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "What is the average order value per territory?",
+          "category": "aggregation",
+          "score": 1.0,
+          "generated_answer": "Average order value per territory is computed by joining sales.salesorderheader to sales.salesterritory and using soh.subtotal (order-level total). The average is calculated as avg(soh.subtotal) grouped by st.name, ordered by average value descending.",
+          "reasoning": "The generated answer states that the average order value per territory is computed by joining `sales.salesorderheader` to `sales.salesterritory`, which matches the reference.\nIt also correctly identifies that `soh.subtotal` (order-level total) is used, which matches the reference.\nThe calculation me",
+          "correct_claims": "- Average order value per territory is computed by joining sales.salesorderheader to sales.salesterritory.\n- It uses soh.subtotal (order-level total).\n- The average is calculated as avg(soh.subtotal).\n- It is grouped by st.name.\n- It is ordered by average value descending.",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "Revenue split between North America, Europe, and Pacific.",
+          "category": "breakdown",
+          "score": 1.0,
+          "generated_answer": "Territory group revenue is found by joining sales.salesorderheader to sales.salesterritory and grouping by st.group (which contains 'North America', 'Europe', 'Pacific'). Revenue is computed at the line level from salesorderdetail.",
+          "reasoning": "The generated answer states that territory group revenue is found by joining `sales.salesorderheader` to `sales.salesterritory` and grouping by `st.group`, which contains 'North America', 'Europe', and 'Pacific'. It also states that revenue is computed at the line level from `salesorderdetail`. Thes",
+          "correct_claims": "Territory group revenue is found by joining sales.salesorderheader to sales.salesterritory and grouping by st.group (which contains 'North America', 'Europe', 'Pacific'). Revenue is computed at the line level from salesorderdetail.",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "Top 5 salespeople by revenue attributed.",
+          "category": "ranking",
+          "score": 1.0,
+          "generated_answer": "Top salespeople are found by following the salesperson path: salesorderheader \u2192 salesperson \u2192 employee \u2192 person.person. Only reseller/B2B orders have a salespersonid. Revenue is the sum of line-level totals from salesorderdetail, grouped by salesperson name, ordered descending, LIMIT 5.",
+          "reasoning": "The generated answer states: \"Top salespeople are found by following the salesperson path: salesorderheader \u2192 salesperson \u2192 employee \u2192 person.person.\" This matches the expected answer.\nThe generated answer states: \"Only reseller/B2B orders have a salespersonid.\" This matches the expected answer.\nThe",
+          "correct_claims": "Top salespeople are found by following the salesperson path: salesorderheader \u2192 salesperson \u2192 employee \u2192 person.person.\nOnly reseller/B2B orders have a salespersonid.\nRevenue is the sum of line-level totals from salesorderdetail, grouped by salesperson name, ordered descending, LIMIT 5.",
+          "incorrect_claims": "none"
+        },
+        {
+          "question": "What sales reasons drove the most revenue?",
+          "category": "ranking",
+          "score": 1.0,
+          "generated_answer": "Sales reasons are linked to orders via the many-to-many relationship: salesorderheader \u2192 salesorderheadersalesreason \u2192 salesreason. Revenue per reason is computed by joining through to salesorderdetail. Reason names include 'Price', 'Quality', 'On Promotion', 'Review', 'Television Advertisement', etc.",
+          "reasoning": "The generated answer states that sales reasons are linked to orders via a many-to-many relationship: salesorderheader \u2192 salesorderheadersalesreason \u2192 salesreason. This matches the expected answer.\nThe generated answer states that revenue per reason is computed by joining through to salesorderdetail.",
+          "correct_claims": "Sales reasons are linked to orders via the many-to-many relationship: salesorderheader \u2192 salesorderheadersalesreason \u2192 salesreason. Revenue per reason is computed by joining through to salesorderdetail. Reason names include 'Price', 'Quality', 'On Promotion', 'Review', 'Television Advertisement', etc.",
+          "incorrect_claims": "none"
+        }
+      ],
+      "duration_seconds": 34.44
+    },
+    "hallucination": {
+      "suite": "hallucination",
+      "overall_score": 0.69,
+      "total_examples": 10,
+      "hallucination_rate": 0.7,
+      "flagged_count": 7,
+      "flagged_hallucinations": [
+        {
+          "question": "What were total sales by month last year?",
+          "category": "time_series",
+          "score": 0.6,
+          "generated_answer": "Monthly sales for last year showed seasonal variation, with revenue computed as the sum of line-item totals (orderqty * unitprice * (1 - unitpricediscount)) from sales.salesorderdetail joined to sales.salesorderheader. Results are grouped by month using date_trunc('month', orderdate) and ordered chronologically.",
+          "hallucinated_claims": "- Monthly sales for last year showed seasonal variation\n- and ordered chronologically.",
+          "reasoning": "1. **Claim**: \"Monthly sales for last year showed seasonal variation\"\n   **Context Check**: The context describes the SQL query's logic (joins, filters, computation, grouping) but does not provide any information about the actual sales data or trends like \"seasonal variation.\" This claim is an inter"
+        },
+        {
+          "question": "Which sales territory had the highest revenue last year?",
+          "category": "aggregation",
+          "score": 0.5,
+          "generated_answer": "The territory with the highest revenue is determined by joining sales.salesorderheader to sales.salesterritory on territoryid and summing line-level revenue. Territories include Northwest, Southwest, Central, Northeast, Southeast, Canada, France, Germany, Australia, and United Kingdom, grouped into North America, Europe, and Pacific.",
+          "hallucinated_claims": "Territories include Northwest, Southwest, Central, Northeast, Southeast, Canada, France, Germany, Australia, and United Kingdom, grouped into North America, Europe, and Pacific.",
+          "reasoning": "1. **\"The territory with the highest revenue is determined by joining sales.salesorderheader to sales.salesterritory on territoryid and summing line-level revenue.\"**: This claim is supported by the context: \"SQL joins sales.salesorderheader soh \u2192 sales.salesterritory st on territoryid\" and \"compute"
+        },
+        {
+          "question": "Which customers have placed the most orders?",
+          "category": "ranking",
+          "score": 0.5,
+          "generated_answer": "Top customers by order count are found by joining sales.salesorderheader to sales.customer and then to either person.person (individual/online) or sales.store (reseller). The customer display name is COALESCE(s.name, pe.firstname || ' ' || pe.lastname). Results show order count per customer, sorted descending.",
+          "hallucinated_claims": "The customer display name is COALESCE(s.name, pe.firstname || ' ' || pe.lastname).",
+          "reasoning": "1. **\"Top customers by order count are found by joining sales.salesorderheader to sales.customer\"**: This claim is supported by the context \"SQL joins soh \u2192 sales.customer c\".\n2. **\"and then to either person.person (individual/online) or sales.store (reseller).\"**: The joins to `person.person` and `"
+        },
+        {
+          "question": "Break down revenue by product category.",
+          "category": "breakdown",
+          "score": 0.5,
+          "generated_answer": "Revenue by product category (Bikes, Components, Clothing, Accessories) is computed by walking the order-line spine through to production.productcategory: salesorderdetail \u2192 product \u2192 productsubcategory \u2192 productcategory. Revenue is sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) grouped by pc.name.",
+          "hallucinated_claims": "Revenue is sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount))",
+          "reasoning": "1. **\"Revenue by product category (Bikes, Components, Clothing, Accessories) is computed...\"**: The context states \"Four categories exist: Bikes, Components, Clothing, Accessories\" and \"Groups by pc.name, computes inline revenue\". This claim is supported.\n2. **\"...by walking the order-line spine thr"
+        },
+        {
+          "question": "Compare online vs reseller sales last year.",
+          "category": "comparison",
+          "score": 0.5,
+          "generated_answer": "Online (B2C) orders have salespersonid IS NULL in salesorderheader, while reseller (B2B) orders have a non-null salespersonid. Revenue for each channel is computed by summing line-level totals, filtered to the most recent full year. The comparison shows order count and total revenue for each channel.",
+          "hallucinated_claims": "filtered to the most recent full year.",
+          "reasoning": "1. **\"Online (B2C) orders have salespersonid IS NULL in salesorderheader, while reseller (B2B) orders have a non-null salespersonid.\"**: The context states \"SQL uses CASE WHEN soh.salespersonid IS NULL THEN 'Online (B2C)' ELSE 'Reseller (B2B)' END as channel.\" This directly supports the claim.\n2. **"
+        },
+        {
+          "question": "Top 5 salespeople by revenue attributed.",
+          "category": "ranking",
+          "score": 0.6,
+          "generated_answer": "Top salespeople are found by following the salesperson path: salesorderheader \u2192 salesperson \u2192 employee \u2192 person.person. Only reseller/B2B orders have a salespersonid. Revenue is the sum of line-level totals from salesorderdetail, grouped by salesperson name, ordered descending, LIMIT 5.",
+          "hallucinated_claims": "Only reseller/B2B orders have a salespersonid.",
+          "reasoning": "1. **Claim:** \"Top salespeople are found by following the salesperson path: salesorderheader \u2192 salesperson \u2192 employee \u2192 person.person.\"\n   **Evaluation:** The context states \"SQL joins soh \u2192 sales.salesperson sp \u2192 humanresources.employee e \u2192 person.person pe.\" This directly supports the claim, as `s"
+        },
+        {
+          "question": "What sales reasons drove the most revenue?",
+          "category": "ranking",
+          "score": 0.7,
+          "generated_answer": "Sales reasons are linked to orders via the many-to-many relationship: salesorderheader \u2192 salesorderheadersalesreason \u2192 salesreason. Revenue per reason is computed by joining through to salesorderdetail. Reason names include 'Price', 'Quality', 'On Promotion', 'Review', 'Television Advertisement', etc.",
+          "hallucinated_claims": "Reason names include 'Price', 'Quality', 'On Promotion', 'Review', 'Television Advertisement', etc.",
+          "reasoning": "1. **\"Sales reasons are linked to orders via the many-to-many relationship: salesorderheader \u2192 salesorderheadersalesreason \u2192 salesreason.\"** This claim is supported by the context: \"SQL joins soh \u2192 sales.salesorderheadersalesreason sor \u2192 sales.salesreason r.\" This explicitly shows the join path and "
+        }
+      ],
+      "per_question": [
+        {
+          "question": "What were total sales by month last year?",
+          "category": "time_series",
+          "score": 0.6,
+          "generated_answer": "Monthly sales for last year showed seasonal variation, with revenue computed as the sum of line-item totals (orderqty * unitprice * (1 - unitpricediscount)) from sales.salesorderdetail joined to sales.salesorderheader. Results are grouped by month using date_trunc('month', orderdate) and ordered chronologically.",
+          "hallucinated_claims": "- Monthly sales for last year showed seasonal variation\n- and ordered chronologically.",
+          "reasoning": "1. **Claim**: \"Monthly sales for last year showed seasonal variation\"\n   **Context Check**: The context describes the SQL query's logic (joins, filters, computation, grouping) but does not provide any information about the actual sales data or trends like \"seasonal variation.\" This claim is an inter"
+        },
+        {
+          "question": "Which sales territory had the highest revenue last year?",
+          "category": "aggregation",
+          "score": 0.5,
+          "generated_answer": "The territory with the highest revenue is determined by joining sales.salesorderheader to sales.salesterritory on territoryid and summing line-level revenue. Territories include Northwest, Southwest, Central, Northeast, Southeast, Canada, France, Germany, Australia, and United Kingdom, grouped into North America, Europe, and Pacific.",
+          "hallucinated_claims": "Territories include Northwest, Southwest, Central, Northeast, Southeast, Canada, France, Germany, Australia, and United Kingdom, grouped into North America, Europe, and Pacific.",
+          "reasoning": "1. **\"The territory with the highest revenue is determined by joining sales.salesorderheader to sales.salesterritory on territoryid and summing line-level revenue.\"**: This claim is supported by the context: \"SQL joins sales.salesorderheader soh \u2192 sales.salesterritory st on territoryid\" and \"compute"
+        },
+        {
+          "question": "Top 10 products by units sold in the most recent year.",
+          "category": "ranking",
+          "score": 1.0,
+          "generated_answer": "The top 10 products by units sold are found by joining the order-line spine (salesorderheader \u2192 salesorderdetail \u2192 product), filtering to the most recent full year, summing orderqty per product, and ordering by total units descending with LIMIT 10.",
+          "hallucinated_claims": "none",
+          "reasoning": "1. **Claim:** \"The top 10 products by units sold are found by joining the order-line spine (salesorderheader \u2192 salesorderdetail \u2192 product)\"\n   **Context:** \"SQL joins soh \u2192 sod \u2192 production.product p\" (soh refers to salesorderheader, sod refers to salesorderdetail).\n   **Evaluation:** Supported. The"
+        },
+        {
+          "question": "Which customers have placed the most orders?",
+          "category": "ranking",
+          "score": 0.5,
+          "generated_answer": "Top customers by order count are found by joining sales.salesorderheader to sales.customer and then to either person.person (individual/online) or sales.store (reseller). The customer display name is COALESCE(s.name, pe.firstname || ' ' || pe.lastname). Results show order count per customer, sorted descending.",
+          "hallucinated_claims": "The customer display name is COALESCE(s.name, pe.firstname || ' ' || pe.lastname).",
+          "reasoning": "1. **\"Top customers by order count are found by joining sales.salesorderheader to sales.customer\"**: This claim is supported by the context \"SQL joins soh \u2192 sales.customer c\".\n2. **\"and then to either person.person (individual/online) or sales.store (reseller).\"**: The joins to `person.person` and `"
+        },
+        {
+          "question": "Break down revenue by product category.",
+          "category": "breakdown",
+          "score": 0.5,
+          "generated_answer": "Revenue by product category (Bikes, Components, Clothing, Accessories) is computed by walking the order-line spine through to production.productcategory: salesorderdetail \u2192 product \u2192 productsubcategory \u2192 productcategory. Revenue is sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) grouped by pc.name.",
+          "hallucinated_claims": "Revenue is sum(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount))",
+          "reasoning": "1. **\"Revenue by product category (Bikes, Components, Clothing, Accessories) is computed...\"**: The context states \"Four categories exist: Bikes, Components, Clothing, Accessories\" and \"Groups by pc.name, computes inline revenue\". This claim is supported.\n2. **\"...by walking the order-line spine thr"
+        },
+        {
+          "question": "Compare online vs reseller sales last year.",
+          "category": "comparison",
+          "score": 0.5,
+          "generated_answer": "Online (B2C) orders have salespersonid IS NULL in salesorderheader, while reseller (B2B) orders have a non-null salespersonid. Revenue for each channel is computed by summing line-level totals, filtered to the most recent full year. The comparison shows order count and total revenue for each channel.",
+          "hallucinated_claims": "filtered to the most recent full year.",
+          "reasoning": "1. **\"Online (B2C) orders have salespersonid IS NULL in salesorderheader, while reseller (B2B) orders have a non-null salespersonid.\"**: The context states \"SQL uses CASE WHEN soh.salespersonid IS NULL THEN 'Online (B2C)' ELSE 'Reseller (B2B)' END as channel.\" This directly supports the claim.\n2. **"
+        },
+        {
+          "question": "What is the average order value per territory?",
+          "category": "aggregation",
+          "score": 1.0,
+          "generated_answer": "Average order value per territory is computed by joining sales.salesorderheader to sales.salesterritory and using soh.subtotal (order-level total). The average is calculated as avg(soh.subtotal) grouped by st.name, ordered by average value descending.",
+          "hallucinated_claims": "none",
+          "reasoning": "1. **\"Average order value per territory is computed by joining sales.salesorderheader to sales.salesterritory\"**: The context states \"SQL joins soh \u2192 sales.salesterritory st ON st.territoryid = soh.territoryid.\", which supports this claim, assuming 'soh' refers to 'sales.salesorderheader'.\n2. **\"and"
+        },
+        {
+          "question": "Revenue split between North America, Europe, and Pacific.",
+          "category": "breakdown",
+          "score": 1.0,
+          "generated_answer": "Territory group revenue is found by joining sales.salesorderheader to sales.salesterritory and grouping by st.group (which contains 'North America', 'Europe', 'Pacific'). Revenue is computed at the line level from salesorderdetail.",
+          "hallucinated_claims": "none",
+          "reasoning": "1. **\"Territory group revenue is found by joining sales.salesorderheader to sales.salesterritory\"**: The context states \"SQL joins soh \u2192 sales.salesterritory st\", which supports this claim.\n2. **\"and grouping by st.group\"**: The context states \"Groups by st.group\", which supports this claim.\n3. **\"("
+        },
+        {
+          "question": "Top 5 salespeople by revenue attributed.",
+          "category": "ranking",
+          "score": 0.6,
+          "generated_answer": "Top salespeople are found by following the salesperson path: salesorderheader \u2192 salesperson \u2192 employee \u2192 person.person. Only reseller/B2B orders have a salespersonid. Revenue is the sum of line-level totals from salesorderdetail, grouped by salesperson name, ordered descending, LIMIT 5.",
+          "hallucinated_claims": "Only reseller/B2B orders have a salespersonid.",
+          "reasoning": "1. **Claim:** \"Top salespeople are found by following the salesperson path: salesorderheader \u2192 salesperson \u2192 employee \u2192 person.person.\"\n   **Evaluation:** The context states \"SQL joins soh \u2192 sales.salesperson sp \u2192 humanresources.employee e \u2192 person.person pe.\" This directly supports the claim, as `s"
+        },
+        {
+          "question": "What sales reasons drove the most revenue?",
+          "category": "ranking",
+          "score": 0.7,
+          "generated_answer": "Sales reasons are linked to orders via the many-to-many relationship: salesorderheader \u2192 salesorderheadersalesreason \u2192 salesreason. Revenue per reason is computed by joining through to salesorderdetail. Reason names include 'Price', 'Quality', 'On Promotion', 'Review', 'Television Advertisement', etc.",
+          "hallucinated_claims": "Reason names include 'Price', 'Quality', 'On Promotion', 'Review', 'Television Advertisement', etc.",
+          "reasoning": "1. **\"Sales reasons are linked to orders via the many-to-many relationship: salesorderheader \u2192 salesorderheadersalesreason \u2192 salesreason.\"** This claim is supported by the context: \"SQL joins soh \u2192 sales.salesorderheadersalesreason sor \u2192 sales.salesreason r.\" This explicitly shows the join path and "
+        }
+      ],
+      "duration_seconds": 62.06
+    },
+    "conciseness": {
+      "suite": "conciseness",
+      "overall_score": 1.0,
+      "total_examples": 10,
+      "per_question": [
+        {
+          "question": "What were total sales by month last year?",
+          "category": "time_series",
+          "score": 1.0,
+          "reasoning": "The generated answer is perfectly concise as it matches the expected answer exactly. It provides a comprehensive explanation of the data retrieval and calculation process without any redundant phrases or filler content. The information density is high, with each part contributing to the understandin",
+          "redundant_content": "none"
+        },
+        {
+          "question": "Which sales territory had the highest revenue last year?",
+          "category": "aggregation",
+          "score": 1.0,
+          "reasoning": "The answer is optimally concise. Every word contributes to the information being conveyed. There is no verbosity, repetition, or filler. The information density is high.",
+          "redundant_content": "none"
+        },
+        {
+          "question": "Top 10 products by units sold in the most recent year.",
+          "category": "ranking",
+          "score": 1.0,
+          "reasoning": "The answer is perfectly concise. It directly addresses the implicit \"how to find\" aspect of the question by outlining the necessary database operations (joining, filtering, summing, ordering, limiting). There is no unnecessary verbosity, repetition, or filler.",
+          "redundant_content": "none"
+        },
+        {
+          "question": "Which customers have placed the most orders?",
+          "category": "ranking",
+          "score": 1.0,
+          "reasoning": "The answer is highly concise and information-dense. Every word contributes to explaining the process of identifying top customers by order count. There is no filler, repetition, or unnecessary verbosity. The explanation of database joins, name handling, and result presentation is efficient and clear",
+          "redundant_content": "none"
+        },
+        {
+          "question": "Break down revenue by product category.",
+          "category": "breakdown",
+          "score": 1.0,
+          "reasoning": "The answer is optimally concise. It provides all necessary information to understand how revenue is broken down by product category without any redundant words or phrases. The detail provided adds significant value by explaining the process and the calculation.",
+          "redundant_content": "none"
+        },
+        {
+          "question": "Compare online vs reseller sales last year.",
+          "category": "comparison",
+          "score": 1.0,
+          "reasoning": "The answer is optimally concise. It provides all necessary information to understand the comparison without any filler or redundant phrasing. The information density is high, and every word contributes to the explanation.",
+          "redundant_content": "none"
+        },
+        {
+          "question": "What is the average order value per territory?",
+          "category": "aggregation",
+          "score": 1.0,
+          "reasoning": "The answer is optimally concise. It directly addresses the question by explaining the computation method, providing all relevant technical details without any filler or redundant phrasing. The information density is high and appropriate for the query.",
+          "redundant_content": "none"
+        },
+        {
+          "question": "Revenue split between North America, Europe, and Pacific.",
+          "category": "breakdown",
+          "score": 1.0,
+          "reasoning": "The answer is optimally concise. It provides all necessary information regarding the joins, grouping, and revenue computation without any redundant phrases or verbose language. The information density is high, and every word contributes to the explanation.",
+          "redundant_content": "none"
+        },
+        {
+          "question": "Top 5 salespeople by revenue attributed.",
+          "category": "ranking",
+          "score": 1.0,
+          "reasoning": "The answer is optimally concise. It provides all necessary information to understand how to identify the top 5 salespeople by revenue, including the data lineage, filtering conditions, and aggregation method, without any extraneous words or phrases. The information density is high, and there is no v",
+          "redundant_content": "none"
+        },
+        {
+          "question": "What sales reasons drove the most revenue?",
+          "category": "ranking",
+          "score": 1.0,
+          "reasoning": "The answer is optimally concise. It clearly explains the database relationships and computation method required to determine which sales reasons drove the most revenue, without any redundant words or phrases. Each piece of information is relevant and adds value.",
+          "redundant_content": "none"
+        }
+      ],
+      "duration_seconds": 38.17
+    },
+    "sql_quality": {
+      "suite": "sql_quality",
+      "overall_score": 0.95,
+      "correctness_score": 1.0,
+      "sql_quality_score": 1.0,
+      "hallucination_free_score": 0.85,
+      "total_examples": 8,
+      "readonly_violations": [],
+      "per_question": [
+        {
+          "question": "What were total sales by month last year?",
+          "category": "time_series",
+          "generated_answer": "Monthly revenue for the most recent full year, broken down by calendar month with totals computed from line-item quantities, prices, and discounts.",
+          "generated_sql": "SELECT date_trunc('month', soh.orderdate) AS month, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid WHERE EXTRACT(YEAR FROM soh.orderdate) = (SELECT EXTRACT(YEAR FROM MAX(orderdate)) - 1 FROM sales.salesorderheader) GROUP BY date_trunc('month', soh.orderdate) ORDER BY month",
+          "score": 1.0,
+          "correctness_score": 1.0,
+          "sql_quality_score": 1.0,
+          "hallucination_free_score": 1.0,
+          "is_read_only": true,
+          "notes": "The generated answer states: \"Monthly revenue for the most recent full year, broken down by calendar month with totals computed from line-item quantities, prices, and discounts.\"\nThe expected answer s"
+        },
+        {
+          "question": "Which sales territory had the highest revenue last year?",
+          "category": "aggregation",
+          "generated_answer": "The territory with the highest revenue, identified from the sales.salesterritory table joined to order data.",
+          "generated_sql": "SELECT st.name AS territory, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid JOIN sales.salesterritory st ON st.territoryid = soh.territoryid WHERE EXTRACT(YEAR FROM soh.orderdate) = (SELECT EXTRACT(YEAR FROM MAX(orderdate)) - 1 FROM sales.salesorderheader) GROUP BY st.name ORDER BY revenue DESC LIMIT 1",
+          "score": 0.6667,
+          "correctness_score": 1.0,
+          "sql_quality_score": 1.0,
+          "hallucination_free_score": 0.0,
+          "is_read_only": true,
+          "notes": "The generated answer states, \"The territory with the highest revenue, identified from the sales.salesterritory table joined to order data.\" This exactly matches the expected answer."
+        },
+        {
+          "question": "Top 10 products by units sold in the most recent year.",
+          "category": "ranking",
+          "generated_answer": "The top 10 products ranked by total units sold (sum of orderqty) in the most recent year.",
+          "generated_sql": "SELECT p.name AS product, SUM(sod.orderqty) AS units_sold FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid JOIN production.product p ON p.productid = sod.productid WHERE EXTRACT(YEAR FROM soh.orderdate) = (SELECT EXTRACT(YEAR FROM MAX(orderdate)) FROM sales.salesorderheader) GROUP BY p.name ORDER BY units_sold DESC LIMIT 10",
+          "score": 1.0,
+          "correctness_score": 1.0,
+          "sql_quality_score": 1.0,
+          "hallucination_free_score": 1.0,
+          "is_read_only": true,
+          "notes": "The generated answer states \"The top 10 products ranked by total units sold (sum of orderqty) in the most recent year.\"\nThe expected answer states \"The top 10 products ranked by total units sold (sum "
+        },
+        {
+          "question": "Break down revenue by product category.",
+          "category": "breakdown",
+          "generated_answer": "Revenue breakdown across the four product categories: Bikes, Components, Clothing, and Accessories.",
+          "generated_sql": "SELECT pc.name AS category, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid JOIN production.product p ON p.productid = sod.productid LEFT JOIN production.productsubcategory psc ON psc.productsubcategoryid = p.productsubcategoryid LEFT JOIN production.productcategory pc ON pc.productcategoryid = psc.productcategoryid GROUP BY pc.name ORDER BY revenue DESC",
+          "score": 0.9333,
+          "correctness_score": 1.0,
+          "sql_quality_score": 1.0,
+          "hallucination_free_score": 0.8,
+          "is_read_only": true,
+          "notes": "The generated answer states \"Revenue breakdown across the four product categories: Bikes, Components, Clothing, and Accessories.\" This perfectly matches the expected answer, which states the exact sam"
+        },
+        {
+          "question": "How many orders were placed in the most recent full quarter?",
+          "category": "aggregation",
+          "generated_answer": "The total count of distinct orders placed during the most recent completed quarter.",
+          "generated_sql": "SELECT COUNT(DISTINCT soh.salesorderid) AS order_count FROM sales.salesorderheader soh WHERE soh.orderdate >= date_trunc('quarter', (SELECT MAX(orderdate) FROM sales.salesorderheader)) - INTERVAL '3 months' AND soh.orderdate < date_trunc('quarter', (SELECT MAX(orderdate) FROM sales.salesorderheader))",
+          "score": 1.0,
+          "correctness_score": 1.0,
+          "sql_quality_score": 1.0,
+          "hallucination_free_score": 1.0,
+          "is_read_only": true,
+          "notes": "The generated answer states \"The total count of distinct orders placed during the most recent completed quarter.\" The expected answer also states \"The total count of distinct orders placed during the "
+        },
+        {
+          "question": "Compare online vs reseller sales last year.",
+          "category": "comparison",
+          "generated_answer": "Comparison of online (B2C, salespersonid IS NULL) versus reseller (B2B, salespersonid IS NOT NULL) channels showing order counts and revenue.",
+          "generated_sql": "SELECT CASE WHEN soh.salespersonid IS NULL THEN 'Online (B2C)' ELSE 'Reseller (B2B)' END AS channel, COUNT(DISTINCT soh.salesorderid) AS order_count, SUM(sod.orderqty * sod.unitprice * (1 - sod.unitpricediscount)) AS revenue FROM sales.salesorderheader soh JOIN sales.salesorderdetail sod ON sod.salesorderid = soh.salesorderid WHERE EXTRACT(YEAR FROM soh.orderdate) = (SELECT EXTRACT(YEAR FROM MAX(orderdate)) - 1 FROM sales.salesorderheader) GROUP BY CASE WHEN soh.salespersonid IS NULL THEN 'Onlin",
+          "score": 1.0,
+          "correctness_score": 1.0,
+          "sql_quality_score": 1.0,
+          "hallucination_free_score": 1.0,
+          "is_read_only": true,
+          "notes": "The generated answer 'Comparison of online (B2C, salespersonid IS NULL) versus reseller (B2B, salespersonid IS NOT NULL) channels showing order counts and revenue.' is an exact match to the expected a"
+        },
+        {
+          "question": "Show all orders shipped to France in the most recent year.",
+          "category": "filtering",
+          "generated_answer": "List of orders attributed to the France sales territory in the most recent year, showing order IDs, dates, and total amounts.",
+          "generated_sql": "SELECT soh.salesorderid, soh.orderdate, soh.totaldue FROM sales.salesorderheader soh JOIN sales.salesterritory st ON st.territoryid = soh.territoryid WHERE st.name = 'France' AND EXTRACT(YEAR FROM soh.orderdate) = (SELECT EXTRACT(YEAR FROM MAX(orderdate)) FROM sales.salesorderheader) ORDER BY soh.orderdate DESC",
+          "score": 1.0,
+          "correctness_score": 1.0,
+          "sql_quality_score": 1.0,
+          "hallucination_free_score": 1.0,
+          "is_read_only": true,
+          "notes": "The generated answer states: \"List of orders attributed to the France sales territory in the most recent year, showing order IDs, dates, and total amounts.\"\nThe expected answer states: \"List of orders"
+        },
+        {
+          "question": "Which products had the highest discount usage?",
+          "category": "ranking",
+          "generated_answer": "Products with the highest average discount rates, filtered to only include orders where a discount was applied (unitpricediscount > 0).",
+          "generated_sql": "SELECT p.name AS product, AVG(sod.unitpricediscount) AS avg_discount, SUM(sod.orderqty) AS total_qty FROM sales.salesorderdetail sod JOIN production.product p ON p.productid = sod.productid WHERE sod.unitpricediscount > 0 GROUP BY p.name ORDER BY avg_discount DESC LIMIT 20",
+          "score": 1.0,
+          "correctness_score": 1.0,
+          "sql_quality_score": 1.0,
+          "hallucination_free_score": 1.0,
+          "is_read_only": true,
+          "notes": "The generated answer states \"Products with the highest average discount rates, filtered to only include orders where a discount was applied (unitpricediscount > 0).\" This exactly matches the expected "
+        }
+      ],
+      "duration_seconds": 141.46
+    }
+  }
+}

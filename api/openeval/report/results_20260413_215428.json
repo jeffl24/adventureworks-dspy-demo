@@ -1,0 +1,74 @@
+{
+  "timestamp": "2026-04-13T21:54:27.983875",
+  "mode": "live",
+  "suites": {
+    "correctness": {
+      "suite": "correctness",
+      "overall_score": 0.0,
+      "total_examples": 10,
+      "per_question": [
+        {
+          "question": "What were total sales by month last year?",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "Which sales territory had the highest revenue last year?",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "Top 10 products by units sold in the most recent year.",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "Which customers have placed the most orders?",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "Break down revenue by product category.",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "Compare online vs reseller sales last year.",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "What is the average order value per territory?",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "Revenue split between North America, Europe, and Pacific.",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "Top 5 salespeople by revenue attributed.",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        },
+        {
+          "question": "What sales reasons drove the most revenue?",
+          "score": 0.0,
+          "error": "No response from API",
+          "generated_answer": ""
+        }
+      ],
+      "duration_seconds": 0.09
+    }
+  }
+}
